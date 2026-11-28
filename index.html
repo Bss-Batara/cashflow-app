@@ -205,7 +205,6 @@
           </div>
         </div>
         <div style="display: flex; gap: 6px; align-items: center;">
-          <div class="cf-sync-row">
           <span class="sync-status" data-sync-dot role="status" aria-label="Status sinkronisasi" title="Status sinkronisasi"></span>
           <button class="btn btn-rp-keluar btn-sm" onclick="app.openTxModal('expense')">
             <span>Rp Keluar</span>
@@ -650,8 +649,10 @@
           </div>
 <div style="border-top: 1px solid var(--border-color); padding-top: 14px;">
             <div class="text-xs text-muted" style="margin-bottom: 8px;">Ambil Ulang Data Terbaru dari Server.</div>
+            <div class="cf-sync-row">
             <span class="sync-status" data-sync-dot role="status" aria-label="Status sinkronisasi" title="Status sinkronisasi"></span>
             <button class="btn btn-secondary btn-sm" onclick="app.resetDemoData()">Muat Ulang dari Server</button>
+            </div>
           </div>
 
             <!-- Indikator data lokal yang belum terkirim ke server (sumber: antrean sinkronisasi nyata) -->
