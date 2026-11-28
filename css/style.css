@@ -1611,3 +1611,32 @@ body.cf-authed .sync-status {
 @media (min-width: 768px) {
   .mobile-networth-card { display: none !important; }
 }
+
+/* ==========================================================================
+   Batch 12: indikator "Data Lokal Belum Tersinkron" (Pengaturan)
+   Kotak tunggal, ringkas (lebar mengikuti konten), nada peringatan lembut.
+   ========================================================================== */
+.pending-sync {
+  display: inline-flex; align-items: flex-start; gap: 10px;
+  width: fit-content; max-width: 100%;
+  margin-top: 12px; padding: 10px 14px;
+  border: 1px solid #fcd34d; border-radius: var(--radius-md);
+  background: #fffbeb; color: #92400e;
+}
+.pending-sync[data-state="clean"] { border-color: var(--border-color); background: var(--bg-card-subtle); color: var(--text-secondary); }
+.pending-sync-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; margin-top: 1px; color: #d97706; }
+.pending-sync[data-state="clean"] .pending-sync-icon { color: var(--income-color); }
+.pending-sync-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pending-sync-title { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.01em; }
+.pending-sync-count-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.pending-sync-count { font-size: 1.35rem; font-weight: 800; line-height: 1.1; color: #b45309; }
+.pending-sync[data-state="clean"] .pending-sync-count { color: var(--income-color); font-size: 1.1rem; }
+.pending-sync-label { font-size: 0.76rem; }
+.pending-sync-hint { font-size: 0.7rem; color: #a16207; }
+.pending-sync[data-state="clean"] .pending-sync-hint { color: var(--text-muted); }
+
+@media (max-width: 640px) {
+  .pending-sync { display: flex; width: 100%; max-width: 100%; padding: 10px 12px; gap: 8px; }
+  .pending-sync-count { font-size: 1.25rem; }
+  .pending-sync-label, .pending-sync-hint { overflow-wrap: anywhere; }
+}

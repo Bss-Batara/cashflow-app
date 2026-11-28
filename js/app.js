@@ -281,6 +281,7 @@ class FinApp {
     this.renderDashboard();
     this.renderExpenses();
     this.renderIncome();
+    this.renderPendingSyncIndicator();
     this.renderExpenseHistory();
     this.renderPortfolio();
     this.renderSavingsHistory();
@@ -534,6 +535,43 @@ class FinApp {
   }
 
   /** Grafik histori pengeluaran harian (data nyata, mengikuti Rentang Data aktif). */
+  /**
+   * Indikator jumlah data lokal yang BELUM diakui server.
+   * Sumber kebenaran: antrean sinkronisasi (financeStore.getSyncQueue()). Setiap item
+   * antrean mewakili satu operasi yang belum mendapat acknowledgement server (create,
+   * update, atau void — transaksi maupun tabungan), sehingga tidak ada penghitungan ganda:
+   * item dihapus dari antrean hanya setelah server memberi acknowledgement sukses.
+   */
+  renderPendingSyncIndicator(queueCount) {
+    const box = document.getElementById('pending-sync-indicator');
+    if (!box) return;
+
+    const count = typeof queueCount === 'number'
+      ? queueCount
+      : window.financeStore.getSyncQueue().length;
+    const countEl = document.getElementById('pending-sync-count');
+    const labelEl = document.getElementById('pending-sync-label');
+    const hintEl = document.getElementById('pending-sync-hint');
+    const titleEl = box.querySelector('.pending-sync-title');
+
+    if (count > 0) {
+      box.dataset.state = 'pending';
+      if (titleEl) titleEl.textContent = 'Data Lokal Belum Tersinkron';
+      if (countEl) countEl.textContent = String(count);
+      if (labelEl) labelEl.textContent = 'data menunggu dikirim ke server';
+      if (hintEl) hintEl.textContent = 'Data akan dikirim otomatis saat koneksi tersedia.';
+      box.setAttribute('aria-label', count + ' data lokal menunggu dikirim ke server');
+    } else {
+      // Kondisi bersih: ringkas, menandakan semua data sudah tersinkron.
+      box.dataset.state = 'clean';
+      if (titleEl) titleEl.textContent = 'Semua Data Tersinkron';
+      if (countEl) countEl.textContent = '0';
+      if (labelEl) labelEl.textContent = 'data menunggu dikirim ke server';
+      if (hintEl) hintEl.textContent = 'Tidak ada perubahan lokal yang tertunda.';
+      box.setAttribute('aria-label', 'Semua data sudah tersinkron dengan server');
+    }
+  }
+
   renderExpenseHistory() {
     const canvas = document.getElementById('expense-history-chart');
     const empty = document.getElementById('expense-history-empty');
@@ -1040,6 +1078,7 @@ class FinApp {
     if (!dots.length) return;
 
     const queueCount = window.financeStore.getSyncQueue().length;
+    this.renderPendingSyncIndicator(queueCount);
     const syncing = state === 'syncing' || this.queueRunning === true;
     const offline = !navigator.onLine;
 

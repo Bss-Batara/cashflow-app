@@ -12,7 +12,7 @@
   <title>CashFlow - Catat Keuangan &amp; Tabungan</title>
   
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=20261130b">
+  <link rel="stylesheet" href="css/style.css?v=20261130c">
   <link rel="stylesheet" href="css/login.css?v=20261128c">
 </head>
 <body>
@@ -651,6 +651,21 @@
             <div class="text-xs text-muted" style="margin-bottom: 8px;">Ambil Ulang Data Terbaru dari Server.</div>
             <span class="sync-status" data-sync-dot role="status" aria-label="Status sinkronisasi" title="Status sinkronisasi"></span>
             <button class="btn btn-secondary btn-sm" onclick="app.resetDemoData()">Muat Ulang dari Server</button>
+
+            <!-- Indikator data lokal yang belum terkirim ke server (sumber: antrean sinkronisasi nyata) -->
+            <div id="pending-sync-indicator" class="pending-sync" data-state="clean" role="status" aria-live="polite">
+              <span class="pending-sync-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>
+              </span>
+              <div class="pending-sync-body">
+                <div class="pending-sync-title">Data Lokal Belum Tersinkron</div>
+                <div class="pending-sync-count-row">
+                  <span id="pending-sync-count" class="pending-sync-count">0</span>
+                  <span id="pending-sync-label" class="pending-sync-label">data menunggu dikirim ke server</span>
+                </div>
+                <div id="pending-sync-hint" class="pending-sync-hint">Data akan dikirim otomatis saat koneksi tersedia.</div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -891,13 +906,13 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/api.js?v=20261130b"></script>
-  <script src="js/store.js?v=20261130b"></script>
+  <script src="js/api.js?v=20261130c"></script>
+  <script src="js/store.js?v=20261130c"></script>
   <script src="js/charts.js?v=20261128c"></script>
-  <script src="js/auth.js?v=20261130b"></script>
-  <script src="js/date-range.js?v=20261130b"></script>
-  <script src="js/export-xlsx.js?v=20261130b"></script>
-  <script src="js/app.js?v=20261130b"></script>
+  <script src="js/auth.js?v=20261130c"></script>
+  <script src="js/date-range.js?v=20261130c"></script>
+  <script src="js/export-xlsx.js?v=20261130c"></script>
+  <script src="js/app.js?v=20261130c"></script>
 
   <!-- SERVICE WORKER (PWA installable) -->
   <script>
