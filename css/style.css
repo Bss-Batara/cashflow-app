@@ -1496,3 +1496,17 @@ body.cf-authed .sync-status {
   background: rgba(255, 255, 255, 0.18) !important; color: #ffffff !important;
 }
 .pct-muted { font-size: 0.82em; font-weight: 500; color: var(--text-muted); }
+
+/* ==========================================================================
+   Batch 8 (G): posisi modal Date Range — naik dari dasar layar, proporsional di mobile,
+   tidak terpotong, kontrol tetap terjangkau.
+   ========================================================================== */
+#range-modal { align-items: center; padding: 16px; }
+#range-modal .modal-content { margin: 0; max-height: 92vh; overflow-y: auto; }
+@media (max-width: 640px) {
+  #range-modal { align-items: center; padding: 12px; }
+  #range-modal .modal-content { width: 100%; max-width: 340px; }
+}
+@media (max-height: 620px) {
+  #range-modal { align-items: flex-start; padding-top: 20px; }
+}

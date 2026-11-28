@@ -787,9 +787,19 @@ class FinApp {
       window.financeStore.enqueueSync('investment', 'void', { id: id, version: current.version });
       this.updateSyncStatus();
       await this.processSyncQueue();
+
+      // Jangan mengklaim sukses bila void belum diakui server.
+      const stillQueued = window.financeStore.getSyncQueue().some(entry =>
+        entry.kind === 'investment' && entry.op === 'void' && String(entry.data.id) === String(id)
+      );
+      if (stillQueued) {
+        this.showToast('Dihapus lokal — belum terkonfirmasi server, akan dicoba lagi');
+        this.render();
+        return;
+      }
     }
 
-    this.showToast(navigator.onLine ? 'Aset berhasil dihapus' : 'Aset dihapus lokal, menunggu sinkron');
+    this.showToast('Aset berhasil dihapus');
   }
 
   // --- Reports View ---
@@ -1136,14 +1146,11 @@ class FinApp {
             }
           }
         } else if (item.kind === 'transaction' && item.op === 'void') {
-            const current = await api.get('listTransactions', { includeVoided: 'true' });
-            const row = (current.items || []).find(tx => tx.transactionId === item.data.id);
-            if (row && row.status !== 'void') {
-              await api.post('voidTransaction', {
-                transactionId: item.data.id,
-                expectedVersion: row.version
-              });
-            }
+            // Wajib dipastikan ter-void di server SEBELUM item antrean dihapus.
+            // Bila baris tidak ditemukan, jangan diam-diam menganggap sukses (record bisa
+            // muncul kembali setelah refresh); helper mengecek ulang, dan melempar error
+            // bila server belum memberi kepastian (item antrean tetap disimpan).
+            await this.ensureVoidedOnServer_('listTransactions', 'voidTransaction', 'transactionId', item.data.id);
           } else if (item.kind === 'investment' && item.op === 'create') {
             const refMatch = serverInvRows.some(row => row.clientRef && row.clientRef === (item.clientRef || item.id));
             const fallbackMatch = Number(item.attempts || 0) > 0 && serverInvRows.some(row => !row.clientRef && sameInv(row, item.data));
@@ -1165,14 +1172,8 @@ class FinApp {
               });
             }
           } else if (item.kind === 'investment' && item.op === 'void') {
-            const current = await api.get('listInvestments', { includeVoided: 'true' });
-            const row = (current.items || []).find(inv => inv.investmentId === item.data.id);
-            if (row && row.status !== 'void') {
-              await api.post('voidInvestment', {
-                investmentId: item.data.id,
-                expectedVersion: row.version
-              });
-            }
+            // Idem untuk tabungan/investasi: pastikan ter-void di server dulu.
+            await this.ensureVoidedOnServer_('listInvestments', 'voidInvestment', 'investmentId', item.data.id);
           }
 
           // Hapus dari antrean hanya setelah server memberi acknowledgement sukses.
@@ -1345,6 +1346,48 @@ class FinApp {
     return { synced: true, processed: result.processed };
   }
 
+  /**
+   * Cari baris di server (termasuk yang sudah voided) untuk memastikan status void.
+   * Mengembalikan null bila baris benar-benar tidak ada di server.
+   */
+  async findServerRowForVoid_(action, idField, id) {
+    const api = window.CashflowApi;
+    const result = await api.get(action, { includeVoided: 'true' });
+    const items = (result && result.items) || [];
+    return items.find(row => String(row[idField]) === String(id)) || null;
+  }
+
+  /**
+   * Pastikan sebuah record benar-benar ter-void di server.
+   * - Baris ditemukan & masih aktif  -> POST void (dengan expectedVersion).
+   * - Konflik versi (perangkat lain sempat mengubah) -> ulangi void TANPA expectedVersion,
+   *   karena niat pengguna adalah menghapus; void bersifat idempoten di backend.
+   * - Baris tidak ditemukan -> baca ulang sekali; bila tetap tidak ada, memang tidak ada
+   *   yang perlu di-void. Kepastian ini penting: item antrean hanya boleh dihapus setelah
+   *   status server jelas, agar record yang dihapus tidak muncul kembali setelah refresh.
+   */
+  async ensureVoidedOnServer_(action, voidAction, idField, id) {
+    const api = window.CashflowApi;
+    let row = await this.findServerRowForVoid_(action, idField, id);
+    if (!row) row = await this.findServerRowForVoid_(action, idField, id); // hindari hasil pembacaan transien
+    if (!row) return { ok: true, reason: 'not-found' };
+    if (row.status === 'void') return { ok: true, reason: 'already-voided' };
+
+    const payload = {};
+    payload[idField] = id;
+    try {
+      await api.post(voidAction, { ...payload, expectedVersion: row.version });
+      return { ok: true, reason: 'voided' };
+    } catch (error) {
+      const message = String((error && error.message) || '');
+      if (/version|konflik|conflict/i.test(message)) {
+        await api.post(voidAction, payload);
+        return { ok: true, reason: 'voided-without-version' };
+      }
+      throw error;
+    }
+  }
+
   async deleteTransaction(id) {
     if (!confirm('Hapus transaksi ini?')) return;
 
@@ -1353,13 +1396,26 @@ class FinApp {
       window.financeStore.getTransactions().filter(item => item.id !== id)
     );
 
-    if (current && !String(id).startsWith('tx-') && !String(id).startsWith('queue-')) {
+    // Hanya record yang berasal dari server yang perlu di-void di server.
+    const isRemote = current && !String(id).startsWith('tx-') && !String(id).startsWith('queue-');
+    if (isRemote) {
       window.financeStore.enqueueSync('transaction', 'void', { id: id, version: current.version });
       this.updateSyncStatus();
       await this.processSyncQueue();
+
+      // Jangan mengklaim sukses bila void masih tertahan di antrean (belum diakui server).
+      const stillQueued = window.financeStore.getSyncQueue().some(entry =>
+        entry.kind === 'transaction' && entry.op === 'void' && String(entry.data.id) === String(id)
+      );
+      if (stillQueued) {
+        this.showToast('Dihapus lokal — belum terkonfirmasi server, akan dicoba lagi');
+        this.render();
+        return;
+      }
     }
 
-    this.showToast(navigator.onLine ? 'Transaksi dihapus' : 'Dihapus lokal, menunggu sinkron');
+    this.showToast('Transaksi dihapus');
+    this.render();
   }
 
   // --- Transaction Modal & Form ---

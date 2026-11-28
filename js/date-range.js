@@ -21,14 +21,18 @@
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
   const firstOfMonth = (iso) => iso.slice(0, 7) + '-01';
-  const defaultRange = () => ({ from: firstOfMonth(todayISO()), to: todayISO() });
+  const defaultRange = () => ({ from: firstOfMonth(todayISO()), to: todayISO(), manual: false });
 
   function load() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultRange();
       const parsed = JSON.parse(raw);
-      if (isIso(parsed.from) && isIso(parsed.to) && parsed.from <= parsed.to) return { from: parsed.from, to: parsed.to };
+      if (isIso(parsed.from) && isIso(parsed.to) && parsed.from <= parsed.to) {
+        // `manual` menandai rentang yang benar-benar dipilih pengguna. Tanpa tanda ini,
+        // rentang default selalu dihitung ulang dari bulan berjalan saat modal dibuka.
+        return { from: parsed.from, to: parsed.to, manual: parsed.manual === true };
+      }
     } catch (error) { /* default */ }
     return defaultRange();
   }
@@ -53,7 +57,7 @@
     return true;
   }
 
-  const persist = () => { try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { /* abaikan */ } };
+  const persist = () => { try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ from: state.from, to: state.to, manual: state.manual === true })); } catch (error) { /* abaikan */ } };
 
   function renderLabel() {
     const node = document.getElementById('range-label');
@@ -104,6 +108,8 @@
   }
 
   function openModal() {
+    // F: default selalu bulan berjalan kecuali pengguna pernah memilih rentang sendiri.
+    if (!state.manual) state = defaultRange();
     draft = { ...state };
     view = { year: Number(draft.from.slice(0, 4)), month: Number(draft.from.slice(5, 7)) - 1 };
     renderInputs();
@@ -118,7 +124,7 @@
       if (err) err.textContent = 'Rentang tidak valid: "From" melebihi "To".';
       return;
     }
-    state = { from: draft.from, to: draft.to };
+    state = { from: draft.from, to: draft.to, manual: true };
     persist();
     renderLabel();
     if (window.app && typeof window.app.render === 'function') window.app.render();
