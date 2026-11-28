@@ -1640,3 +1640,15 @@ body.cf-authed .sync-status {
   .pending-sync-count { font-size: 1.25rem; }
   .pending-sync-label, .pending-sync-hint { overflow-wrap: anywhere; }
 }
+
+/* ==========================================================================
+   Batch 13 (Issue 1): di DESKTOP indikator pending tampil DI BAWAH tombol
+   "Muat Ulang dari Server" (bukan di sampingnya), tetap ringkas sesuai konten.
+   Android tidak diubah (aturan mobile Batch 12 tetap berlaku).
+   ========================================================================== */
+@media (min-width: 768px) {
+  #view-settings .card > div[style*="border-top"] { display: flex; flex-direction: column; align-items: flex-start; }
+  #view-settings .card > div[style*="border-top"] > .btn,
+  #view-settings .card > div[style*="border-top"] > button { align-self: flex-start; }
+  #pending-sync-indicator { display: flex; width: fit-content; max-width: 100%; margin-top: 12px; }
+}

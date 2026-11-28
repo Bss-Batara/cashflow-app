@@ -118,6 +118,29 @@ class FinanceStore {
     return queue.find(item => item.id === id) || null;
   }
 
+  /**
+   * Keluarkan item dari antrean karena operasinya TIDAK MUNGKIN berhasil lagi
+   * (mis. baris target sudah tidak ada di server karena dihapus manual dari Spreadsheet).
+   * Item TIDAK dibuang: dipindahkan ke daftar "retired" di localStorage agar data/jejak
+   * tetap dapat diperiksa dan dipulihkan (tidak ada data pengguna yang hilang).
+   */
+  retireSyncItem(id, reason) {
+    const queue = this.getSyncQueue();
+    const item = queue.find(entry => entry.id === id);
+    if (!item) return null;
+
+    try {
+      const key = 'cf.syncRetired.v1';
+      const kept = JSON.parse(localStorage.getItem(key) || '[]');
+      kept.push({ ...item, retiredAt: new Date().toISOString(), reason: String(reason || '').slice(0, 160) });
+      // simpan maksimum 50 entri terakhir agar tidak tumbuh tanpa batas
+      localStorage.setItem(key, JSON.stringify(kept.slice(-50)));
+    } catch (error) { /* pencatatan gagal tidak boleh menghalangi sinkronisasi */ }
+
+    this.removeSyncItem(id);
+    return item;
+  }
+
   removeSyncItem(id) {
     this.saveSyncQueue(this.getSyncQueue().filter(item => item.id !== id));
   }

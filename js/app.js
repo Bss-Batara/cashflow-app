@@ -1197,6 +1197,13 @@ class FinApp {
           const current = await api.get('listTransactions', { includeVoided: 'true' });
           const row = (current.items || []).find(tx => tx.transactionId === item.data.id);
 
+          /** Batch 13: bila baris target sudah tidak ada di server (dihapus manual), JANGAN dibuang
+           * diam-diam; payload perubahan dipindahkan ke daftar tertunda (tetap tersimpan). */
+          if (!row) {
+            store.retireSyncItem(item.id, 'Baris target sudah tidak ada di server (dihapus manual)');
+            continue;
+          }
+
           if (row && row.status !== 'void') {
             const wantedCategory = await api.resolveCategoryId(item.data.category, item.data.type);
             const sameValues =
@@ -1258,8 +1265,31 @@ class FinApp {
           store.removeSyncItem(item.id);
           processed += 1;
         } catch (error) {
-          this.lastSyncError = error && error.message ? String(error.message).slice(0, 120) : 'tidak diketahui';
-          console.warn('[CashFlow] Antrean tertahan:', this.lastSyncError);
+          const message = error && error.message ? String(error.message) : 'tidak diketahui';
+          this.lastSyncError = message.slice(0, 120);
+
+          /**
+           * Batch 13 — AKAR MASALAH "data tidak tersinkron lagi setelah baris dihapus manual":
+           * sebelumnya SETIAP error langsung berhenti (break), sehingga SATU item bermasalah
+           * permanen (mis. update untuk baris yang sudah dihapus dari Spreadsheet sehingga server
+           * menjawab "Transaction not found.") memblokir SELURUH item di belakangnya, selamanya,
+           * di semua perangkat.
+           *
+           * Klasifikasi:
+           * - PERMANEN/moot  -> target sudah tidak ada atau aturan validasi tidak akan berubah
+           *   dengan menunggu; item dipindahkan ke daftar "retired" (tetap tersimpan) lalu proses
+           *   DILANJUTKAN ke item berikutnya sehingga antrean tidak macet.
+           * - SEMENTARA      -> jaringan/konflik versi/kesalahan tak terduga: item DIPERTAHANKAN
+           *   dan loop dihentikan agar tidak mengulang kegagalan (aman untuk offline).
+           */
+          const permanent = /not found|tidak ditemukan|voided transactions cannot be updated|does not refer to an active category|must match transaction type|transactionId is required|investmentId is required/i.test(message);
+          if (permanent && typeof store.retireSyncItem === 'function') {
+            store.retireSyncItem(item.id, message);
+            console.warn('[CashFlow] Operasi tidak mungkin berhasil; dipindahkan ke daftar tertunda (tetap tersimpan):', message);
+            continue;
+          }
+
+          console.warn('[CashFlow] Antrean tertahan (akan dicoba lagi):', this.lastSyncError);
           break;
         }
       }
