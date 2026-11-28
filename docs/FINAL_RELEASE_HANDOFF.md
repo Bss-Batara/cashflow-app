@@ -553,3 +553,53 @@ tabungan, sumber data indikator pending, maupun fungsi reload server.
 
 **Rollback:** `git revert ba8c0d9` (bila ingin kembali ke kondisi sebelum Batch 15:
 `git revert ba8c0d9 32da7ad 7d85fc7 && git push`). Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-12-01a - Batch 16 (jarak titik status Android + default tanggal zona waktu lokal)
+
+| Item | Nilai |
+|---|---|
+| Commit aplikasi | **f1e5a99** |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | TIDAK diubah |
+
+### AKAR MASALAH
+1. Jarak titik status Android: `.cf-sync-row` memakai `gap: 0` sehingga titik menempel tombol
+   "Muat Ulang dari Server" (desktop sudah 8px).
+2. Default tanggal memakai UTC: form transaksi & tabungan memakai
+   `new Date().toISOString().split('T')[0]`. Di WIB (UTC+7), antara 00:00-06:59 nilainya adalah
+   HARI KEMARIN sehingga tanggal transaksi baru bisa salah sehari.
+
+### PERBAIKAN
+1. `@media (max-width: 767px) { .cf-sync-row { gap: 8px } }` - hanya breakpoint mobile; aturan
+   desktop (`@media (min-width: 768px)`) tidak disentuh.
+2. Helper `todayLocalIso_()` + `localIsoOffset_(days)` berbasis komponen tanggal LOKAL, dipakai pada
+   form transaksi baru, form tabungan baru, fallback penyimpanan transaksi/tabungan, dan filter
+   halaman Pengeluaran (Hari Ini/Kemarin/7 Hari). Mode EDIT tetap mempertahankan tanggal record asli;
+   reset form baru mengembalikan HARI INI; tidak ada tanggal lama yang diubah.
+
+### AUDIT DATA (mock deterministik; produksi tidak disentuh)
+- Buat data saat offline -> tersimpan lokal + masuk antrean.
+- Tutup & buka kembali aplikasi -> data lokal dan antrean tetap ada; nominal tidak berubah.
+- Koneksi pulih -> terkirim TEPAT SEKALI (tanpa duplikat; client_ref/idempotency tetap).
+- Tanggal yang terkirim = tanggal lokal record.
+- Data lokal tetap ada setelah sinkron sukses; kegagalan server tidak menghapus data.
+- Reload dari server tidak menghapus data lokal yang belum tersinkron (merge antrean Batch 9/13).
+- Risiko tersisa: konflik versi/multi-perangkat pada record yang diubah bersamaan - kini tidak
+  memblokir antrean dan payload disimpan di `cf.syncRetired.v1` (Batch 13/14).
+
+### BUKTI
+- Verifikasi browser Batch 16: 26/26 lulus (Android 360/390/414 jarak 6-12px & sejajar; desktop
+  1280/1660 tidak berubah; tanggal lokal untuk transaksi/tabungan baru; reset = hari ini; edit
+  mempertahankan tanggal; siklus hidup data).
+- Regresi: B15 35/35, B12 20/20, unit 15/15, client-ref 11/11, e2e-smoke 8/8, e2e-edit 9/9.
+- Produksi live: token `20261130g`; CSS gap Android ada; helper `todayLocalIso_` ada; default
+  tanggal UTC sudah tidak ada.
+
+**Rollback:** `git revert f1e5a99 && git push`. Tanpa perubahan backend/database.
+
+### BELUM terverifikasi
+Sinkronisasi pada perangkat produksi nyata (HP/laptop akun BOS) belum dijalankan; bukti berasal dari
+mock deterministik dan aplikasi yang sama di lingkungan lokal. Default tanggal diuji pada zona waktu
+mesin uji (Asia/Jakarta).
