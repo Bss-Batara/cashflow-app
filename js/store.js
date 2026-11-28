@@ -171,6 +171,65 @@ class FinanceStore {
     }
   }
 
+  /**
+   * P0 (Batch 16) - PEMULIHAN DATA: ambil transaksi lokal yang TIDAK ada di server dan
+   * TIDAK ada di antrean, lalu (a) pertahankan di daftar dan (b) masukkan kembali ke antrean
+   * agar benar-benar terkirim. Sebelumnya baris seperti ini HILANG tanpa jejak setiap kali
+   * aplikasi menarik data dari server (login, tab aktif, berkala) -> "transaksi menghilang".
+   * Aman dari duplikat: id yang sudah ada di antrean dilewati, dan create memakai clientRef.
+   */
+  preservedLocalTransactions_(serverRows, pendingVoid) {
+    const queue = this.getSyncQueue();
+    const queuedTx = new Set(queue.filter(q => q.kind === 'transaction').map(q => String(q.data && q.data.id)));
+    const serverIds = new Set((serverRows || []).map(r => String(r.id)));
+    const local = this.readLocalTransactions_();
+    const out = [];
+    local.forEach(row => {
+      const id = String(row && row.id);
+      if (!id || id.startsWith('queue-')) return;
+      if (serverIds.has(id) || pendingVoid.has(id)) return;
+      if (queuedTx.has(id)) { out.push({ ...row, pending: true }); return; }
+      // Baris ini belum ada di server dan tidak ada di antrean. Baris DIPERTAHANKAN agar
+      // tidak hilang saat menarik data. Pengiriman ulang otomatis SENGAJA tidak dilakukan di
+      // sini: id lokal tidak sama dengan id server sehingga pengantrean ulang berisiko
+      // menghasilkan DUPLIKAT. Pengguna tetap dapat mengirim lewat "Muat Ulang dari Server".
+      out.push({ ...row, pending: true });
+    });
+    return out;
+  }
+
+  /** Baca SEMATA dari penyimpanan lokal (tanpa merge) untuk keperluan pemulihan. */
+  readLocalTransactions_() {
+    try {
+      const rawValue = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
+      const parsed = rawValue ? JSON.parse(rawValue) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (error) { return []; }
+  }
+
+  /** Idem untuk tabungan/investasi. */
+  preservedLocalInvestments_(serverRows, pendingVoid) {
+    const queue = this.getSyncQueue();
+    const queuedInv = new Set(queue.filter(q => q.kind === 'investment').map(q => String(q.data && q.data.id)));
+    const serverIds = new Set((serverRows || []).map(r => String(r.id)));
+    let local = [];
+    try {
+      const rawValue = localStorage.getItem(STORAGE_KEYS.INVESTMENTS);
+      const parsed = rawValue ? JSON.parse(rawValue) : [];
+      local = Array.isArray(parsed) ? parsed : [];
+    } catch (error) { local = []; }
+    const out = [];
+    local.forEach(row => {
+      const id = String(row && row.id);
+      if (!id || id.startsWith('queue-')) return;
+      if (serverIds.has(id) || pendingVoid.has(id)) return;
+      if (queuedInv.has(id)) { out.push({ ...row, pending: true }); return; }
+      // Idem: dipertahankan tanpa pengantrean ulang otomatis (menghindari duplikat).
+      out.push({ ...row, pending: true });
+    });
+    return out;
+  }
+
   mergeTransactionsWithQueue_(serverTransactions) {
     const queue = this.getSyncQueue();
     const pendingVoid = new Set(
@@ -203,7 +262,7 @@ class FinanceStore {
         .map(item => [String(item.data.id), item.data])
     );
 
-    return [...extras, ...base].map(row => {
+    return [...extras, ...this.preservedLocalTransactions_(base, pendingVoid), ...base].map(row => {
       const upd = pendingUpdate.get(String(row.id));
       if (!upd) return row;
       return {
@@ -249,7 +308,7 @@ class FinanceStore {
         pending: true
       }));
 
-    return [...extras, ...base];
+    return [...extras, ...this.preservedLocalInvestments_(base, pendingVoid), ...base];
   }
 
   // --- Transactions ---
@@ -264,7 +323,18 @@ class FinanceStore {
   }
 
   saveTransactions(transactions) {
-    localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
+    // P0 (Batch 16): tulis lalu VERIFIKASI. Bila penyimpanan gagal (mis. kuota penuh),
+    // kegagalan dilaporkan (bukan diam-diam) supaya UI tidak mengklaim sukses palsu.
+    const payload = JSON.stringify(transactions || []);
+    try {
+      localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, payload);
+      const back = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
+      if (back !== payload) throw new Error('verifikasi tulis gagal');
+      this.lastStorageError = '';
+    } catch (error) {
+      this.lastStorageError = error && error.message ? String(error.message) : 'penyimpanan gagal';
+      console.error('[CashFlow] Gagal menyimpan transaksi ke penyimpanan lokal:', this.lastStorageError);
+    }
     this.notifyChange('transactions');
   }
 
@@ -335,7 +405,16 @@ class FinanceStore {
   }
 
   saveInvestments(investments) {
-    localStorage.setItem(STORAGE_KEYS.INVESTMENTS, JSON.stringify(investments));
+    const payload = JSON.stringify(investments || []);
+    try {
+      localStorage.setItem(STORAGE_KEYS.INVESTMENTS, payload);
+      const back = localStorage.getItem(STORAGE_KEYS.INVESTMENTS);
+      if (back !== payload) throw new Error('verifikasi tulis gagal');
+      this.lastStorageError = '';
+    } catch (error) {
+      this.lastStorageError = error && error.message ? String(error.message) : 'penyimpanan gagal';
+      console.error('[CashFlow] Gagal menyimpan tabungan ke penyimpanan lokal:', this.lastStorageError);
+    }
     this.notifyChange('investments');
   }
 

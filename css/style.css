@@ -1681,3 +1681,22 @@ body.cf-authed .sync-status {
   #tx-modal, #invest-modal { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
   #tx-modal .modal-content, #invest-modal .modal-content { max-height: 90dvh; }
 }
+
+/* ==========================================================================
+   Batch 16 (P5) - sudut modal: .modal-content hanya membulat di ATAS (gaya bottom-sheet),
+   sehingga sudut bawah modal Rp Nabung tampak persegi. Karena modal kini dipusatkan,
+   keempat sudut harus membulat dan konten tidak boleh menutupinya (overflow di dalam).
+   ========================================================================== */
+#tx-modal .modal-content, #invest-modal .modal-content {
+  border-radius: var(--radius-xl);
+  background-clip: padding-box;
+}
+#tx-modal .modal-header, #invest-modal .modal-header,
+#tx-modal form, #invest-modal form {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+#tx-modal .modal-footer, #invest-modal .modal-footer {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
