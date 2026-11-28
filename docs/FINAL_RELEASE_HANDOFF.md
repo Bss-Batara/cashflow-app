@@ -698,3 +698,83 @@ dilakukan dengan membandingkan isi tersebut, BUKAN dengan menimpa data secara ma
 ### BELUM terverifikasi
 Sinkronisasi pada perangkat produksi nyata (HP/laptop BOS) dan keyboard virtual Android asli belum
 diuji; bukti dari mock deterministik dan aplikasi yang sama di lingkungan lokal.
+
+---
+
+# FINAL RELEASE - Rilis 2026-12-01d (stabilisasi & rilis produksi)
+
+| Item | Nilai |
+|---|---|
+| Commit aplikasi | **09a8d78** |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Token cache | `?v=20261130j` |
+| Backend | TIDAK diubah |
+
+## BUG DITEMUKAN & DIPERBAIKI PADA RILIS INI
+1. **Grafik Cash Flow tidak dapat dipercaya (KRITIS)** - regresi yang saya perkenalkan di Batch 16:
+   pada perulangan 7 hari, `dateStr` memakai `todayLocalIso_()` yang SELALU bernilai HARI INI,
+   sehingga ketujuh batang mengagregasi hari yang sama (batang merah seragam, pemasukan tidak
+   tampak bila hari ini tanpa pemasukan). Kini setiap hari dihitung dari objek tanggal perulangan
+   (komponen lokal) dan hari tanpa transaksi bernilai 0.
+2. **Agregasi cabang bulanan** hanya membandingkan nomor hari sehingga transaksi bulan/tahun lain
+   ikut terhitung. Kini difilter dengan awalan `YYYY-MM`.
+3. (Rilis sebelumnya pada Batch 16) **Transaksi hilang saat pull**: `mergeTransactionsWithQueue_`/
+   `mergeInvestmentsWithQueue_` hanya memakai baris server + antrean, sehingga baris lokal yang
+   belum diakui server dibuang. Kini baris tersebut dipertahankan (`preservedLocal*_`).
+   Pengantrean ulang otomatis sengaja TIDAK dilakukan (terbukti menimbulkan duplikat).
+4. **Penyimpanan tidak terverifikasi**: `saveTransactions/saveInvestments` kini menulis lalu
+   membaca ulang; kegagalan dicatat di `lastStorageError` (tidak ada klaim sukses palsu).
+
+## STATUS PRIORITAS
+- P0 integritas data - **DONE** (uji integritas 7/7: transaksi & tabungan lokal bertahan saat pull,
+  void tidak dihidupkan, kegagalan penyimpanan terdeteksi).
+- P1 posisi modal Android - **DONE** (dipusatkan, dvh, safe-area, scroll, scroll-margin).
+- P2 default budget Rp 0 - **DONE** (profil baru; anggaran tersimpan tidak tertimpa).
+- P3 Pengeluaran Hari Ini - **DONE** (tanggal lokal; getDailyMetrics/toIsoDate_/getRelativeDate).
+- P4 jarak dot Android - **DONE** (8px khusus mobile; desktop tidak berubah).
+- P5 sudut modal Rp Nabung - **DONE** (keempat sudut membulat).
+- P6 (baru) grafik Cash Flow - **DONE** (per-hari, seri benar, bulan lain dikecualikan).
+- P7 grafik lain (donut alokasi, histori tabungan, histori pengeluaran) - **DONE** (data nyata,
+  kanvas tergambar, total tabungan terhitung).
+
+## HASIL PENGUJIAN AKTUAL (dijalankan pada commit ini)
+| Suite | Hasil |
+|---|---|
+| Uji grafik (fixture berbeda per hari/seri) | **10/10 lulus** |
+| P0 integritas data | **7/7** |
+| B16 (tanggal lokal, Android, siklus hidup data) | **26/26** |
+| B17 (budget 0, backup, posisi 3 modal 5 viewport) | **40/40** |
+| B15 (tata letak bagian sync) | **35/35** |
+| B12 (indikator pending) | **20/20** |
+| unit / client-ref / e2e-smoke / e2e-edit | **15/15 / 11/11 / 8/8 / 9/9** |
+| Exception JavaScript | **0** |
+
+## VALIDASI
+- **Integritas data**: transaksi & tabungan lokal yang belum diakui server BERTAHAN setelah pull;
+  pull tidak menghidupkan kembali baris yang menunggu void; kegagalan penyimpanan terdeteksi.
+- **Perhitungan keuangan**: ringkasan dashboard & Hari Ini memakai tanggal lokal; tidak ada
+  penghitungan ganda (merge memakai id unik + tanda tangan pada antrean).
+- **Grafik**: 7 batang independen, pemasukan & pengeluaran tampil, seri benar, transaksi bulan
+  lain tidak terhitung, kanvas tergambar; donut & total tabungan dari data nyata.
+- **UI**: 3 modal terpusat & tidak terpotong pada 1280/1660/390/360/414; sudut modal membulat;
+  jarak titik status mobile 8px; desktop tidak berubah; tanpa overflow.
+
+## RISIKO / BELUM TERVERIFIKASI
+- Belum diuji pada perangkat produksi nyata (HP/laptop BOS) maupun keyboard virtual Android asli -
+  bukti berasal dari browser otomatis (viewport 360/390/414/1280/1660) dan mock deterministik.
+- Data yang SUDAH hilang sebelum perbaikan Batch 16 tidak otomatis kembali; pemulihan memerlukan
+  perbandingan sumber (`cf.transactions.v1`, `cf.syncQueue.v1`, `cf.syncRetired.v1`, backup JSON)
+  dan sebaiknya tidak dilakukan massal.
+- Baris lokal yang belum diakui server kini dipertahankan namun tidak dikirim ulang otomatis;
+  pengguna perlu menekan "Muat Ulang dari Server" (pilihan sadar demi mencegah duplikat).
+
+## ROLLBACK
+`git revert 09a8d78 && git push` (grafik), dan bila perlu `git revert 731b898` (P0) /
+`git revert 3d6d955` (handoff). Tidak ada perubahan backend/database.
+
+## STATUS RILIS
+**READY dengan catatan** - seluruh release gate yang dapat diuji secara otomatis LULUS
+(data integrity, persistence, sync, retry/idempotency, backup validation, kalkulasi, grafik,
+modal, Android spacing, desktop regression, E2E smoke/edit, diff terkendali, deployment terverifikasi).
+Satu-satunya yang belum dapat dibuktikan tanpa perangkat fisik: perilaku keyboard virtual Android
+nyata dan sinkronisasi pada akun produksi BOS.
