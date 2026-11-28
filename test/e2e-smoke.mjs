@@ -80,7 +80,18 @@ try {
   await sleep(2500);
 
   check('aplikasi termuat', await evaluate('!!window.app && !!window.financeStore'));
-  check('dasbor menampilkan kartu metrik', await evaluate("document.querySelectorAll('#view-dashboard .metric-card').length === 4"));
+  // B11-02 menambahkan kartu "TOTAL NET WORTH" (khusus mobile) di Ringkasan, tepat di bawah
+  // pie chart alokasi. Asersi diperbarui agar tetap spesifik: 4 kartu metrik wajib ada
+  // (berdasarkan id nilainya) + 1 kartu net worth mobile, tanpa melemahkan pengujian.
+  check('dasbor menampilkan kartu metrik', await evaluate(`
+    (() => {
+      const required = ['dash-net-cashflow', 'dash-total-expense', 'dash-total-income', 'dash-portfolio-val'];
+      const allPresent = required.every(id => !!document.getElementById(id));
+      const cards = document.querySelectorAll('#view-dashboard .metric-card').length;
+      const networthCard = !!document.getElementById('mobile-networth-card');
+      return allPresent && networthCard && cards >= 5;
+    })()
+  `));
 
   // Mock API: satu kegagalan, lalu sukses.
   await evaluate(`
