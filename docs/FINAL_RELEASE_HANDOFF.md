@@ -409,3 +409,48 @@ Recent Transactions Desktop kembali normal setelah nav mobile tidak lagi menutup
 **Bukti:** Batch 12 **20/20 lulus** (pending 0/1/3, tambah transaksi offline menaikkan hitungan secara real-time, ack sukses menurunkan ke 0, kegagalan tidak menghapus hitungan, tanpa penghitungan ganda, responsif 1280/390/360/414 tanpa overflow/terpotong, tanpa regresi halaman Pengaturan). Regresi: B11 27/27, B10 35/35, B9 23/23, B8 28/28, B7 27/27, B6 23/23, unit 15/15, client-ref 11/11, smoke 8/8, edit 9/9. Token `?v=20261130c`.
 
 **Rollback:** `git revert 491ecd4 && git push`. Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-11-30d — Batch 13 (UI desktop indikator + akar masalah sinkronisasi berhenti)
+
+| Item | Nilai |
+|---|---|
+| Commit aplikasi | **12afee8** (perbaikan) + **780f287** (bump token cache) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | TIDAK diubah (perbaikan murni di klien) |
+
+### AKAR MASALAH (Issue 2) — sinkronisasi berhenti setelah baris dihapus manual dari Spreadsheet
+Pada `js/app.js` fungsi `processSyncQueue()`, blok `catch` melakukan **berhenti total (break) untuk SETIAP error**.
+Akibatnya satu item bermasalah permanen memblokir SELURUH item di belakangnya, selamanya, di **semua perangkat**:
+- `update` untuk baris yang sudah dihapus manual: server menjawab `Transaction not found.` (Transactions.gs:101) -> error -> break.
+- `create` dengan kategori yang ikut terhapus: `categoryId does not refer to an active category...` (Transactions.gs:263) -> error -> break.
+- Cabang `update` juga melakukan **skip lalu menghapus item dari antrean tanpa jejak** saat baris target tidak ada
+  di server (pola "diam-diam dianggap sukses", sama seperti bug void yang diperbaiki di Batch 8).
+
+### Perbaikan (tanpa mengubah backend)
+1. **Klasifikasi error pada antrean**: error permanen/moot (`not found`, `tidak ditemukan`, kategori tidak aktif,
+   tipe kategori tidak cocok, id wajib) -> item dipindahkan ke daftar **retired** (`cf.syncRetired.v1`, tetap
+   tersimpan) dan loop **dilanjutkan**; error sementara (jaringan/konflik versi) -> item **dipertahankan** dan loop
+   dihentikan agar tidak mengulang kegagalan (aman untuk offline). Antrean tidak lagi macet karena satu item.
+2. **`store.retireSyncItem(id, reason)`** baru: mengeluarkan item dari antrean sambil **menyimpan payload**
+   (maksimum 50 entri) sehingga tidak ada data pengguna yang hilang dan masih dapat diperiksa/dipulihkan.
+3. **Update dan void untuk baris yang hilang tidak lagi dibuang diam-diam** (dipensiunkan dengan jejak).
+
+### AKAR MASALAH (Issue 1) — tata letak desktop
+Kotak indikator pending memakai `display: inline-flex` sehingga pada desktop tampil **di samping** tombol
+"Muat Ulang dari Server". Ditambahkan aturan `@media (min-width: 768px)` yang menjadikan blok pengaturan sebagai
+**kolom** (tombol pada barisnya sendiri, indikator di bawahnya) dengan `width: fit-content` agar tetap ringkas.
+Aturan mobile tidak diubah sehingga tampilan Android tetap sama.
+
+### Bukti pengujian
+- **Batch 13: 23/23 lulus** — item moot tidak memblokir item berikutnya, antrean kosong setelah diproses, item moot
+  dipensiunkan beserta payload, error sementara mempertahankan item, pemulihan koneksi mengirim tepat sekali
+  (tanpa duplikat), indikator pending kembali bersih, UI desktop 1280/1660 indikator di bawah tombol + ringkas +
+  sejajar + tanpa overflow, Android 390/360/414 tidak berubah.
+- Regresi: B12 20/20, B11 27/27, B10 35/35, B9 23/23, B8 28/28, B7 27/27, B6 23/23, unit 15/15, client-ref 11/11,
+  e2e-smoke 8/8, e2e-edit 9/9.
+- Produksi live: token `20261130d`; CSS desktop ada; klasifikasi error ada; retire item ada; `store.retireSyncItem`
+  + `cf.syncRetired.v1` ada.
+
+**Rollback:** `git revert 12afee8 && git push` (token: `git revert 780f287`). Tidak ada perubahan backend/database.
