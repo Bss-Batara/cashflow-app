@@ -216,3 +216,28 @@ menghapus data browser kecuali sudah dipastikan tersinkron.
 - CI: *Validate CashFlow* **success**; *pages build and deployment* **success**.
 
 **Rollback:** `git revert 7128410 && git push`. Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-11-29b — Batch 7 (A–E)
+
+| Item | Nilai |
+|---|---|
+| Frontend commit | **5969fa8** (production) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | tidak berubah |
+
+**Revisi:**
+- **A/B — latar kartu dinamis**: Total Kekayaan Bersih (`#networth-badge`) dan Arus Kas Bersih (`#dash-netflow-card`) berlatar **merah** bila nilai ≤ 0 dan **hijau** bila > 0; **seluruh teks tetap putih**; rumus tidak diubah. Kelas `is-positive`/`is-negative` di-toggle di `renderNetWorth()`/`renderDashboard()`, warna diatur CSS (kontras, ikon, dan komponen lain tetap aman).
+- **C — halaman Pemasukan**: kartu **Net Cash Inflow** dan **Tingkat Tabungan (Savings) dihapus dari UI** (perhitungan di store tetap); helper "Akumulasi pemasukan aktif" dihapus; kartu **Total Pemasukan** dipertahankan; pembungkus `grid-3` → satu kolom sehingga strukturnya sejajar dengan halaman Tabungan; **Daftar Sumber Pemasukan** dan **grafik Histori Menabung** tetap ada; CRUD/edit/delete/sync/offline queue tidak diubah.
+- **D — kartu Tabungan**: judul → **Total Nominal Tabungan** (tampil TOTAL NOMINAL TABUNGAN) dan ikon **celengan**; nominal/helper/layout tidak diubah.
+- **E — halaman Laporan**: subtitle → *Evaluasi Kebiasaan Finansial dan Diversifikasi Kekayaan*; helper Rasio Tabungan & Investasi → *Persentase Penghasilan yang Tidak Habis Dibelanjakan.* + *Target Sehat: **Minimal 20%***; helper Rasio Pengeluaran Harian → *Beban Pengeluaran Terhadap Total Pemasukan.* + *Idealnya: **Di Bawah 60%***; persentase kategori kini `span.pct-muted` (lebih kecil + warna muted) sementara nominal tetap bold & ukuran sama.
+
+**Bukti:**
+- Verifikasi browser **27/27 lulus**: kedua kartu diuji pada **kedua kondisi** (hijau & merah) dengan teks putih; halaman Pemasukan (1 kartu, tanpa kartu yang dihapus, daftar + grafik tetap); kartu Tabungan (judul + ikon); halaman Laporan (subtitle, kedua helper + bold, persentase lebih kecil & muted, nominal tetap bold); responsif 1280/390; **0 exception**.
+- Regression: unit **15/15**, client-ref **11/11**, e2e-smoke **8/8**, e2e-edit **9/9**.
+- Struktur HTML: **`<div>` 192/192**, `<section>` 7/7 — perbaikan nesting dilakukan dengan **menghapus fragmen yatim** dari kartu yang dihapus (bukan sekadar menyamakan jumlah tag), lalu divalidasi di browser.
+- Produksi live: token `?v=20261129b`; `id="networth-badge"` & `id="dash-netflow-card"` ADA; "Net Cash Inflow", "Tingkat Tabungan (Savings)", "Akumulasi pemasukan aktif" **terhapus**; "Total Nominal Tabungan", "Minimal 20%", "Di Bawah 60%" ADA; `css/style.css` memuat `.networth-badge.is-positive` & `.pct-muted`; `js/app.js` memuat toggle warna, subtitle laporan baru, dan `pct-muted`.
+- CI: *Validate CashFlow* **success**; *pages build and deployment* **success**.
+
+**Rollback:** `git revert 5969fa8 && git push`. Tanpa perubahan backend/database.
