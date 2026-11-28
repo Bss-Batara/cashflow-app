@@ -936,7 +936,13 @@ class FinApp {
       for (let i = 6; i >= 0; i--) {
         const d = new Date();
         d.setDate(d.getDate() - i);
-        const dateStr = window.financeStore && typeof window.financeStore.todayLocalIso_ === 'function' ? window.financeStore.todayLocalIso_() : (function () { const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })();
+        // FINAL (perbaikan regresi): tanggal harus mengikuti HARI pada loop (d), bukan
+        // "hari ini" yang konstan. Sebelumnya semua 7 batang memakai tanggal hari ini
+        // sehingga nilainya seragam dan data hari lain (termasuk pemasukan) tidak tampil.
+        const dateStr = (function () {
+          const p = (n) => String(n).padStart(2, '0');
+          return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+        })();
         const dayName = d.toLocaleDateString('id-ID', { weekday: 'short' });
 
         let inc = 0;
@@ -957,8 +963,11 @@ class FinApp {
         const to = Math.min(daysInMonth, from + 6);
         let inc = 0;
         let exp = 0;
+        const monthPrefix = String(this.dashYear) + '-' + String(this.dashMonth + 1).padStart(2, '0');
         transactions.forEach(t => {
-          const day = parseInt(String(t.date || '').slice(8, 10), 10);
+          const iso = String(t.date || '').slice(0, 10);
+          if (!iso.startsWith(monthPrefix)) return; // jangan mencampur bulan/tahun lain
+          const day = parseInt(iso.slice(8, 10), 10);
           if (Number.isFinite(day) && day >= from && day <= to) {
             if (t.type === 'income') inc += t.amount;
             if (t.type === 'expense') exp += t.amount;
