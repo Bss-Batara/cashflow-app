@@ -391,3 +391,21 @@ Recent Transactions Desktop kembali normal setelah nav mobile tidak lagi menutup
 - Token cache `?v=20261130b`.
 
 **Rollback:** `git revert 422bc49 && git push` (test: `git revert 3070a6a`). Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-11-30c — Batch 12 (indikator data lokal belum tersinkron)
+
+| Item | Nilai |
+|---|---|
+| Frontend commit | **491ecd4** (production) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | tidak berubah |
+
+**Fitur:** kotak tunggal **"Data Lokal Belum Tersinkron"** di halaman **Pengaturan**, tepat di bawah tombol **Muat Ulang dari Server** — ikon database, judul, angka jumlah menonjol, teks "data menunggu dikirim ke server", dan teks pendukung "Data akan dikirim otomatis saat koneksi tersedia." (nada kuning/oranye lembut, sudut membulat, ringkas `width: fit-content` di desktop, lebar penuh di mobile). Kondisi 0 data menampilkan keadaan bersih: **"Semua Data Tersinkron"** + "Tidak ada perubahan lokal yang tertunda."
+
+**Logika data (nyata):** sumber kebenaran adalah **antrean sinkronisasi** `financeStore.getSyncQueue()` — setiap item = satu operasi yang belum mendapat acknowledgement server (create/update/void, transaksi maupun tabungan). Data yang sudah tersinkron tidak dihitung (item dibuang hanya setelah ack sukses), tidak ada penghitungan ganda (id item unik), dan indikator diperbarui real-time dari `updateSyncStatus()` serta `render()` (antrean berubah, operasi baru, sinkron sukses/gagal, kembali online). **Kegagalan sinkron tidak menghapus hitungan.** Tidak ada perubahan arsitektur sinkronisasi/backend/auth/client_ref/idempotency/antrean offline.
+
+**Bukti:** Batch 12 **20/20 lulus** (pending 0/1/3, tambah transaksi offline menaikkan hitungan secara real-time, ack sukses menurunkan ke 0, kegagalan tidak menghapus hitungan, tanpa penghitungan ganda, responsif 1280/390/360/414 tanpa overflow/terpotong, tanpa regresi halaman Pengaturan). Regresi: B11 27/27, B10 35/35, B9 23/23, B8 28/28, B7 27/27, B6 23/23, unit 15/15, client-ref 11/11, smoke 8/8, edit 9/9. Token `?v=20261130c`.
+
+**Rollback:** `git revert 491ecd4 && git push`. Tanpa perubahan backend/database.
