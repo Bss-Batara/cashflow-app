@@ -1587,11 +1587,15 @@ body.cf-authed .sync-status {
   background: rgba(255, 255, 255, 0.18) !important; color: #ffffff !important;
 }
 
-/* B10-03/04: navigasi bawah muat untuk 6 item di layar 360px */
-.mobile-nav { display: flex; justify-content: space-around; align-items: stretch; }
-.mobile-nav-item { flex: 1 1 0; min-width: 0; padding: 6px 2px; gap: 3px; }
-.mobile-nav-item span { font-size: 0.62rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.mobile-nav-item svg { width: 20px; height: 20px; }
+/* B10-03/04 + B11-01: aturan nav mobile DIBATASI pada breakpoint mobile saja.
+   Sebelumnya aturan ini global sehingga menimpa "display: none" untuk desktop dan
+   navigasi bawah ikut muncul di desktop (menutupi konten & kartu net worth sidebar). */
+@media (max-width: 767px) {
+  .mobile-nav { display: flex; justify-content: space-around; align-items: stretch; }
+  .mobile-nav-item { flex: 1 1 0; min-width: 0; padding: 6px 2px; gap: 3px; }
+  .mobile-nav-item span { font-size: 0.62rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .mobile-nav-item svg { width: 20px; height: 20px; }
+}
 @media (max-width: 380px) {
   .mobile-nav-item span { font-size: 0.56rem; }
   .mobile-nav-item svg { width: 18px; height: 18px; }
@@ -1601,3 +1605,9 @@ body.cf-authed .sync-status {
 #view-expenses .card, #view-income .card, #view-portfolio .card { border-radius: var(--radius-lg); }
 #view-expenses .budget-gauge { margin-bottom: 16px; }
 #expense-history-chart, #savings-history-chart, #income-savings-chart { display: block; }
+
+/* B11-02: kartu Total Net Worth (mobile) — hanya di breakpoint mobile, di Ringkasan,
+   tepat di bawah pie chart Alokasi Aset Investasi. */
+@media (min-width: 768px) {
+  .mobile-networth-card { display: none !important; }
+}

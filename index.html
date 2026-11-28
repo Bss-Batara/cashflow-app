@@ -12,7 +12,7 @@
   <title>CashFlow - Catat Keuangan &amp; Tabungan</title>
   
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=20261130a">
+  <link rel="stylesheet" href="css/style.css?v=20261130b">
   <link rel="stylesheet" href="css/login.css?v=20261128c">
 </head>
 <body>
@@ -349,6 +349,15 @@
             <canvas id="portfolio-donut-chart" style="width: 100%; height: 220px;"></canvas>
             <div id="portfolio-chart-legend" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; font-size: 0.78rem;"></div>
           </div>
+
+          <div id="mobile-networth-card" class="metric-card mobile-networth-card">
+          <div class="metric-top">
+          <span class="metric-label">TOTAL KEKAYAAN BERSIH</span>
+          <div class="metric-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16"/><path d="M6 19c0-4 2.7-7 6-7s6 3 6 7"/><path d="M12 12V6a2 2 0 0 1 4 0"/><circle cx="12" cy="4" r="1"/></svg></div>
+          </div>
+          <div id="mobile-networth" class="metric-value">Rp 0</div>
+          <div class="metric-sub">Kas + Nilai Investasi</div>
+          </div>
         </div>
 
         <!-- Recent Transactions -->
@@ -499,14 +508,6 @@
           <canvas id="savings-history-chart" style="width: 100%; height: 220px;"></canvas>
           <p id="savings-history-empty" class="empty" hidden>Belum ada histori tabungan. Tambahkan tabungan untuk melihat perkembangannya.</p>
 
-          <div id="mobile-networth-card" class="metric-card mobile-networth-card">
-            <div class="metric-top">
-              <span class="metric-label">TOTAL KEKAYAAN BERSIH</span>
-              <div class="metric-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16"/><path d="M6 19c0-4 2.7-7 6-7s6 3 6 7"/><path d="M12 12V6a2 2 0 0 1 4 0"/><circle cx="12" cy="4" r="1"/></svg></div>
-            </div>
-            <div id="mobile-networth" class="metric-value">Rp 0</div>
-            <div class="metric-sub">Kas + Nilai Investasi</div>
-          </div>
         </div>
 
         <!-- Portfolio Actions & Categories -->
@@ -890,13 +891,13 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/api.js?v=20261130a"></script>
-  <script src="js/store.js?v=20261130a"></script>
+  <script src="js/api.js?v=20261130b"></script>
+  <script src="js/store.js?v=20261130b"></script>
   <script src="js/charts.js?v=20261128c"></script>
-  <script src="js/auth.js?v=20261130a"></script>
-  <script src="js/date-range.js?v=20261130a"></script>
-  <script src="js/export-xlsx.js?v=20261130a"></script>
-  <script src="js/app.js?v=20261130a"></script>
+  <script src="js/auth.js?v=20261130b"></script>
+  <script src="js/date-range.js?v=20261130b"></script>
+  <script src="js/export-xlsx.js?v=20261130b"></script>
+  <script src="js/app.js?v=20261130b"></script>
 
   <!-- SERVICE WORKER (PWA installable) -->
   <script>
