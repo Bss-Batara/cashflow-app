@@ -325,3 +325,36 @@ Saat menerapkan perbaikan J, satu penyuntingan blok sempat memotong ekor `js/app
 - Jika masih ada perbedaan setelah deploy: pastikan kedua perangkat sudah memuat versi baru (token `?v=20261129d`); bila ragu, lakukan hard-refresh sekali.
 
 **Rollback:** `git revert 2640310 && git push`. Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-11-30a — Batch 10 (UI/UX)
+
+| Item | Nilai |
+|---|---|
+| Frontend commit | **f6facff** (production) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | tidak berubah |
+
+**Revisi:**
+- **B10-01 Halaman Pengeluaran**: gaya kartu diselaraskan dengan Pemasukan/Tabungan + grafik **Histori Pengeluaran** (data nyata, mengikuti Rentang Data, empty state bila kosong). Fitur Harian dipertahankan (Pengeluaran Hari Ini, batas harian, sisa, progress bar, status), filter + daftar + edit/hapus/sync tetap.
+- **B10-02 Kartu Total Kekayaan Bersih (mobile)** di halaman Tabungan, di bawah area grafik: nilai + "Kas + Nilai Investasi", latar dinamis (≤ 0 merah, > 0 hijau), teks putih; hanya tampil di mobile. Rumus tidak diubah.
+- **B10-03 AKAR MASALAH "Analisis & Laporan tidak ada di mobile"**: nav bawah hanya 5 item dan **tanpa `reports`** → halaman tak dapat dijangkau. Kini item **Laporan** ada dan berfungsi; nav 6 item tetap muat di 360px.
+- **B10-04**: label mobile "Portofolio" → **Tabungan** (konsisten dengan desktop; satu halaman, satu fungsi).
+- **B10-05**: urutan Pemasukan = **Total Pemasukan → grafik Histori Menabung → Daftar Sumber Pemasukan**.
+- **B10-06**: tombol **Rentang Data** rata kiri dengan jarak proporsional (10px dari subtitle, 18px ke kartu Net Cash Flow).
+- **B10-07 AKAR MASALAH "ikon globe di samping CashFlow"**: situs **belum punya favicon** → browser menampilkan globe bawaan. Ditambahkan favicon **Rp** (SVG, merah–putih) + theme-color; header/tautan tidak diubah.
+- **B10-08**: helper "Total nominal tabungan Anda" dihapus; ikon celengan dipertahankan; nominal/perhitungan/data tidak diubah.
+- **B10-09/B10-10**: default Date Range = 1 bulan berjalan → hari ini (zona waktu aplikasi), Reset ke default, filter setelah Confirm; modal mobile terpusat H&V, semua sudut membulat, tidak menempel dasar, dapat di-scroll, tidak terpotong pada 360×640, 390×844, 414×896; perilaku desktop tidak berubah.
+- **B10-11**: tanpa overflow horizontal di keenam halaman pada 1280×900, 390×844, 360×640, 414×896.
+
+**Bukti pengujian (semua dijalankan pada commit ini):**
+- Verifikasi browser Batch 10: **35/35 lulus** (4 viewport × 6 halaman, piksel kanvas, klik navigasi mobile nyata).
+- Regresi lintas batch: Batch 9 **23/23**, Batch 8 **28/28**, Batch 7 **27/27** (asersi jumlah kartu diselaraskan karena B10-02 memang menambah kartu net worth mobile), Batch 6 **23/23**.
+- Uji dua perangkat (A laptop 1280 + B ponsel 390, akun & server sama): **16/16 lulus**.
+- Project: unit **15/15**, client-ref **11/11**, e2e-smoke **8/8**, e2e-edit **9/9**.
+- 0 exception JavaScript; struktur HTML seimbang (div 199/199, section 7/7); token `?v=20261130a`.
+
+**Catatan interpretasi (transparan):** grafik **Alokasi Aset Investasi** berada di halaman **Ringkasan**, bukan halaman Tabungan. Karena B10-02 meminta kartu net worth "tepat di bawah pie chart alokasi" pada halaman Tabungan, kartu ditempatkan **tepat di bawah area grafik halaman Tabungan** (Histori Tabungan) — posisi terdekat yang konsisten dengan maksud revisi. Bila diinginkan pie chart alokasi ikut dipindahkan/ditambahkan ke halaman Tabungan, itu perubahan terpisah yang dapat dikerjakan pada batch berikutnya.
+
+**Rollback:** `git revert f6facff && git push`. Tanpa perubahan backend/database.
