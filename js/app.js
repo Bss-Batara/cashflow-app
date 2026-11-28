@@ -281,6 +281,7 @@ class FinApp {
     this.renderDashboard();
     this.renderExpenses();
     this.renderIncome();
+    this.renderExpenseHistory();
     this.renderPortfolio();
     this.renderSavingsHistory();
     this.renderReports();
@@ -290,14 +291,23 @@ class FinApp {
   // --- Net Worth ---
   renderNetWorth() {
     const netWorth = window.financeStore.getNetWorth();
+    const positive = Number(netWorth) > 0;
+
     const el = document.getElementById('sidebar-networth');
     const badge = document.getElementById('networth-badge');
-    const positive = Number(netWorth) > 0;
     if (el) el.textContent = window.formatIDR(netWorth);
     if (badge) {
-      // Revisi BOS: LATAR kartu dinamis (<= 0 merah, > 0 hijau); teks tetap putih.
       badge.classList.toggle('is-positive', positive);
       badge.classList.toggle('is-negative', !positive);
+    }
+
+    // Kartu kekayaan bersih khusus mobile (halaman Tabungan) — logika warna sama.
+    const mobileValue = document.getElementById('mobile-networth');
+    const mobileCard = document.getElementById('mobile-networth-card');
+    if (mobileValue) mobileValue.textContent = window.formatIDR(netWorth);
+    if (mobileCard) {
+      mobileCard.classList.toggle('is-positive', positive);
+      mobileCard.classList.toggle('is-negative', !positive);
     }
   }
 
@@ -521,6 +531,35 @@ class FinApp {
     const range = globalThis.cashflowDateRange;
     if (!range || typeof range.matches !== 'function') return true;
     return range.matches(date);
+  }
+
+  /** Grafik histori pengeluaran harian (data nyata, mengikuti Rentang Data aktif). */
+  renderExpenseHistory() {
+    const canvas = document.getElementById('expense-history-chart');
+    const empty = document.getElementById('expense-history-empty');
+    if (!canvas) return;
+
+    const range = globalThis.cashflowDateRange;
+    const rows = window.financeStore.getTransactions()
+      .filter(t => t.type === 'expense')
+      .map(t => ({ date: String(t.date || '').slice(0, 10), amount: Number(t.amount) || 0 }))
+      .filter(row => row.date && (!range || typeof range.matches !== 'function' || range.matches(row.date)));
+
+    const perDate = new Map();
+    rows.forEach(row => perDate.set(row.date, (perDate.get(row.date) || 0) + row.amount));
+    const dates = [...perDate.keys()].sort();
+    const series = dates.map(date => ({ label: date.slice(5), income: 0, expense: perDate.get(date) }));
+
+    if (series.length === 0) {
+      if (empty) empty.hidden = false;
+      canvas.style.display = 'none';
+      if (window.FinCharts) window.FinCharts.renderCashFlowChart('expense-history-chart', []);
+      return;
+    }
+
+    if (empty) empty.hidden = true;
+    canvas.style.display = '';
+    if (window.FinCharts) setTimeout(() => window.FinCharts.renderCashFlowChart('expense-history-chart', series), 30);
   }
 
   renderExpenses() {

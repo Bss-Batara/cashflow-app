@@ -1561,3 +1561,43 @@ body.cf-authed .sync-status {
   #range-modal { align-items: flex-start; padding-top: 16px; }
   #range-modal .modal-content { max-height: calc(100vh - 32px); }
 }
+
+/* ==========================================================================
+   Batch 10
+   B10-01 kartu halaman Pengeluaran selaras • B10-02 kartu net worth mobile
+   B10-03/04 navigasi mobile 6 item & nama konsisten • B10-06 posisi tombol Rentang Data
+   ========================================================================== */
+/* B10-06: tombol Rentang Data — rata kiri, berjarak dari subtitle dan kartu berikutnya */
+#dash-range-open { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 18px; align-self: flex-start; }
+.dash-period { display: flex; justify-content: flex-start; }
+
+/* B10-02: kartu net worth khusus mobile (desktop memakai badge sidebar) */
+.mobile-networth-card { display: none; margin-top: 16px; }
+@media (max-width: 767px) {
+  .mobile-networth-card { display: block; }
+}
+.mobile-networth-card.is-positive { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+.mobile-networth-card.is-negative { background: linear-gradient(135deg, #ef4444 0%, #be123c 100%); }
+.mobile-networth-card.is-positive .metric-label, .mobile-networth-card.is-negative .metric-label,
+.mobile-networth-card.is-positive .metric-value, .mobile-networth-card.is-negative .metric-value,
+.mobile-networth-card.is-positive .metric-sub, .mobile-networth-card.is-negative .metric-sub {
+  color: #ffffff !important;
+}
+.mobile-networth-card.is-positive .metric-icon-wrap, .mobile-networth-card.is-negative .metric-icon-wrap {
+  background: rgba(255, 255, 255, 0.18) !important; color: #ffffff !important;
+}
+
+/* B10-03/04: navigasi bawah muat untuk 6 item di layar 360px */
+.mobile-nav { display: flex; justify-content: space-around; align-items: stretch; }
+.mobile-nav-item { flex: 1 1 0; min-width: 0; padding: 6px 2px; gap: 3px; }
+.mobile-nav-item span { font-size: 0.62rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mobile-nav-item svg { width: 20px; height: 20px; }
+@media (max-width: 380px) {
+  .mobile-nav-item span { font-size: 0.56rem; }
+  .mobile-nav-item svg { width: 18px; height: 18px; }
+}
+
+/* B10-01: konsistensi kartu & spasi halaman Pengeluaran */
+#view-expenses .card, #view-income .card, #view-portfolio .card { border-radius: var(--radius-lg); }
+#view-expenses .budget-gauge { margin-bottom: 16px; }
+#expense-history-chart, #savings-history-chart, #income-savings-chart { display: block; }
