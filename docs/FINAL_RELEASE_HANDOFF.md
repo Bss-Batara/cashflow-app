@@ -502,3 +502,54 @@ Aturan mobile tidak diubah sehingga tampilan Android tetap sama.
    tidak ada di server - aman, tersimpan, dapat dikirimkan untuk ditinjau). Tidak ada data pengguna yang dihapus.
 
 **Rollback:** `git revert 5464b97 && git push`. Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-11-30f - Batch 15 (tata letak desktop bagian sync di Pengaturan)
+
+| Item | Nilai |
+|---|---|
+| Commit aplikasi | **ba8c0d9** (koreksi dari 7d85fc7 -> 32da7ad -> ba8c0d9) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | TIDAK diubah (murni HTML/CSS) |
+
+### AKAR MASALAH tata letak desktop
+Aturan **grid** yang ditambahkan pada Batch 13/14
+(`#view-settings .card > div[style*="border-top"] { display: grid; ... }`) tidak memperhitungkan
+**teks instruksi** sebagai anak pertama, sehingga penempatan otomatis grid mendorong titik status
+jauh ke kiri dan tombol tidak sejajar dengan titik tersebut.
+
+### Perbaikan (mengubah struktur, bukan menambah override)
+- DOM bagian sync kini eksplisit: teks instruksi -> `.cf-sync-row` (titik status di kiri, tombol
+  "Muat Ulang dari Server" di kanan) -> indikator pending di bawahnya.
+- Aturan grid Batch 13/14 **dihapus**; ditambahkan aturan minimal `.cf-sync-row { display:flex;
+  align-items:center; gap:0 }` dengan `gap: 8px` hanya pada `@media (min-width: 768px)`, serta
+  `#pending-sync-indicator { width: fit-content; margin-top: 12px }` di desktop.
+- Mobile tidak diubah (gap 0 pada mobile agar tampilan Android tetap sama).
+- Token cache -> `?v=20261130f`.
+
+### Catatan insiden (transparan)
+Percobaan pertama sempat memasang wrapper pada titik status **header mobile** (pencocokan
+`data-sync-dot` pertama) dan ter-commit sebagai `7d85fc7`; diperbaiki pada `32da7ad`, lalu penutup
+`<div>` berlebih yang ditimbulkannya dihapus pada `ba8c0d9`. Hasil akhir: hanya **1** `.cf-sync-row`
+(yang benar di Pengaturan), keseimbangan tag `<div>` **205/205**.
+
+### Bukti verifikasi
+- Verifikasi browser Batch 15: **35/35 lulus**
+  - Desktop 1280x900 & 1660x900: titik status **di kiri** tombol, jarak <= 12px, sejajar vertikal
+    (<= 2px), teks instruksi di atas, indikator pending **di bawah** baris tombol, indikator ringkas
+    (lebar < kontainer) & rata kiri, tanpa overflow/clipping, isi indikator benar.
+  - Android 360x640, 390x844, 414x896: instruksi tetap di atas, indikator tetap di bawah baris
+    tombol, dot & tombol tetap satu baris, indikator proporsional, tanpa overflow/clipping.
+- Regresi: B12 **20/20**, unit **15/15**, client-ref **11/11**, e2e-smoke **8/8**, e2e-edit **9/9**.
+- Produksi live (read-only): token `20261130f` tersaji; `class="cf-sync-row"` ada tepat **1** di HTML;
+  CSS `.cf-sync-row` ada; CSS grid lama **sudah tidak ada**.
+- CI pada `ba8c0d9`: **Validate CashFlow success**; **pages build and deployment success**.
+
+### Cakupan
+Hanya `index.html` dan `css/style.css` yang berubah. Tidak ada perubahan pada `processSyncQueue()`,
+API/backend, auth/sesi, `client_ref`, idempotency, offline queue, retired queue, data transaksi/
+tabungan, sumber data indikator pending, maupun fungsi reload server.
+
+**Rollback:** `git revert ba8c0d9` (bila ingin kembali ke kondisi sebelum Batch 15:
+`git revert ba8c0d9 32da7ad 7d85fc7 && git push`). Tanpa perubahan backend/database.
