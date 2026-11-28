@@ -1652,3 +1652,21 @@ body.cf-authed .sync-status {
   #view-settings .card > div[style*="border-top"] > button { align-self: flex-start; }
   #pending-sync-indicator { display: flex; width: fit-content; max-width: 100%; margin-top: 12px; }
 }
+
+/* ==========================================================================
+   Batch 14 (A): di desktop, titik status tampil SEBARIS dengan tombol
+   "Muat Ulang dari Server" (tidak lagi melayang sendiri di ruang kosong),
+   sedangkan indikator "Data Lokal Belum Tersinkron" tetap DI BAWAH tombol.
+   Android tidak diubah.
+   ========================================================================== */
+@media (min-width: 768px) {
+  #view-settings .card > div[style*="border-top"] {
+    display: grid; grid-template-columns: auto auto; justify-content: start;
+    align-items: center; column-gap: 8px; row-gap: 0;
+  }
+  #view-settings .card > div[style*="border-top"] > .sync-status { grid-column: 1; grid-row: 1; margin: 0; }
+  #view-settings .card > div[style*="border-top"] > button { grid-column: 2; grid-row: 1; }
+  #view-settings .card > div[style*="border-top"] > #pending-sync-indicator {
+    grid-column: 1 / -1; grid-row: 2; margin-top: 12px; width: fit-content; max-width: 100%;
+  }
+}

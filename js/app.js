@@ -559,7 +559,13 @@ class FinApp {
       if (titleEl) titleEl.textContent = 'Data Lokal Belum Tersinkron';
       if (countEl) countEl.textContent = String(count);
       if (labelEl) labelEl.textContent = 'data menunggu dikirim ke server';
-      if (hintEl) hintEl.textContent = 'Data akan dikirim otomatis saat koneksi tersedia.';
+      let retiredCount = 0;
+      try { retiredCount = JSON.parse(localStorage.getItem('cf.syncRetired.v1') || '[]').length; } catch (error) { retiredCount = 0; }
+      if (hintEl) {
+        hintEl.textContent = retiredCount > 0
+          ? 'Data akan dikirim otomatis saat koneksi tersedia. ' + retiredCount + ' data perlu tindakan (targetnya sudah tidak ada di server).'
+          : 'Data akan dikirim otomatis saat koneksi tersedia.';
+      }
       box.setAttribute('aria-label', count + ' data lokal menunggu dikirim ke server');
     } else {
       // Kondisi bersih: ringkas, menandakan semua data sudah tersinkron.
@@ -1282,7 +1288,14 @@ class FinApp {
            * - SEMENTARA      -> jaringan/konflik versi/kesalahan tak terduga: item DIPERTAHANKAN
            *   dan loop dihentikan agar tidak mengulang kegagalan (aman untuk offline).
            */
-          const permanent = /not found|tidak ditemukan|voided transactions cannot be updated|does not refer to an active category|must match transaction type|transactionId is required|investmentId is required/i.test(message);
+          /**
+           * Batch 14: "version conflict" juga diperlakukan sebagai tidak dapat diselesaikan dengan
+           * menunggu. Penyebab nyata di lapangan: baris diubah/dihapus manual di Spreadsheet sehingga
+           * expectedVersion klien selalu tertinggal; percobaan ulang dengan versi lama TIDAK akan
+           * pernah berhasil dan sebelumnya memblokir seluruh antrean (break). Payload tetap disimpan
+           * pada daftar tertunda untuk pemulihan, dan server tetap menjadi sumber kebenaran.
+           */
+          const permanent = /not found|tidak ditemukan|voided transactions cannot be updated|does not refer to an active category|must match transaction type|transactionId is required|investmentId is required|version conflict|version tidak cocok/i.test(message);
           if (permanent && typeof store.retireSyncItem === 'function') {
             store.retireSyncItem(item.id, message);
             console.warn('[CashFlow] Operasi tidak mungkin berhasil; dipindahkan ke daftar tertunda (tetap tersimpan):', message);
@@ -1973,10 +1986,31 @@ class FinApp {
       this.showToast('Silakan masuk terlebih dahulu untuk memuat data dari Spreadsheet');
       return;
     }
+    // Batch 14: kirim antrean lebih dulu, lalu tarik data. Sebelumnya tombol ini HANYA
+    // menarik data sehingga item yang menunggu tidak pernah terkirim dan hitungan pending
+    // tidak pernah turun meski tombol ditekan (penyebab "data lokal tidak tersinkron").
+    const before = window.financeStore.getSyncQueue().length;
+    try {
+      await this.processSyncQueue();
+    } catch (error) {
+      console.warn('[CashFlow] Pengiriman antrean dari tombol muat ulang gagal:', error && error.message);
+    }
+    const after = window.financeStore.getSyncQueue().length;
+    const sent = Math.max(0, before - after);
+
     const data = await this.syncFromSpreadsheet();
     if (data) {
       this.populateSettingsForm();
-      this.showToast('Data terbaru dari Spreadsheet berhasil dimuat');
+      this.renderPendingSyncIndicator(after);
+      if (after > 0) {
+        const retiredCount = (() => { try { return JSON.parse(localStorage.getItem("cf.syncRetired.v1") || "[]").length; } catch (e) { return 0; } })();
+        const reason = this.lastSyncError ? (" (" + this.lastSyncError + ")") : "";
+        this.showToast(sent + " data terkirim, " + after + " masih menunggu" + reason + (retiredCount ? "; " + retiredCount + " perlu tindakan" : ""));
+      } else if (sent > 0) {
+        this.showToast(sent + " data berhasil dikirim ke server");
+      } else {
+        this.showToast('Data terbaru dari Spreadsheet berhasil dimuat');
+      }
     } else {
       this.showToast('Gagal memuat data dari Spreadsheet');
     }
