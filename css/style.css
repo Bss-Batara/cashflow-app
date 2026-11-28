@@ -1528,21 +1528,7 @@ body.cf-authed .sync-status {
 .cf-pw-toggle.is-visible { color: var(--primary); }
 .has-pw-toggle input { padding-right: 44px !important; }
 
-/* B9-04: modal Rp Nabung di mobile — naik ke atas, tinggi efisien, tetap dapat di-scroll */
-@media (max-width: 768px) {
-  #invest-modal { align-items: flex-start; padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px)); }
-  #invest-modal .modal-content {
-    border-radius: var(--radius-xl);
-    max-height: calc(100vh - 24px);
-    padding: 18px 16px 22px;
-    margin: 0 auto;
-  }
-  #invest-modal .modal-header { margin-bottom: 8px; }
-  #invest-modal .form-group { margin-bottom: 10px; }
-}
-@media (max-height: 640px) {
-  #invest-modal .modal-content { max-height: calc(100vh - 12px); padding-top: 14px; }
-}
+/* B9-04 digantikan oleh aturan Batch 16 (P2) di bawah. */
 
 /* B9-05: modal Date Range — semua sudut membulat, terpusat, proporsional, tidak terpotong */
 #range-modal { align-items: center; justify-content: center; padding: 16px; }
@@ -1664,4 +1650,34 @@ body.cf-authed .sync-status {
    ========================================================================== */
 @media (max-width: 767px) {
   .cf-sync-row { gap: 8px; }
+}
+
+/* ==========================================================================
+   Batch 16 (P2) - posisi modal input (Catat Rp Keluar, Catat Rp Masuk, Rp Nabung).
+   Modal tidak lagi menempel ke dasar layar: dipusatkan dengan batas tinggi yang
+   memperhitungkan address bar Android (dvh), safe area, dan keyboard virtual.
+   ========================================================================== */
+#tx-modal, #invest-modal {
+  align-items: center;
+  padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+#tx-modal .modal-content, #invest-modal .modal-content {
+  margin: auto;
+  max-height: 86vh;
+  max-height: 86dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+/* Saat keyboard virtual terbuka, field yang aktif tetap terlihat. */
+#tx-modal input:focus, #tx-modal select:focus, #tx-modal textarea:focus,
+#invest-modal input:focus, #invest-modal select:focus, #invest-modal textarea:focus {
+  scroll-margin-bottom: 45vh;
+}
+@media (max-width: 767px) {
+  #tx-modal .modal-content, #invest-modal .modal-content { max-height: 82dvh; }
+}
+@media (max-height: 640px) {
+  #tx-modal, #invest-modal { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  #tx-modal .modal-content, #invest-modal .modal-content { max-height: 90dvh; }
 }

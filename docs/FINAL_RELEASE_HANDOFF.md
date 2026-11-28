@@ -603,3 +603,42 @@ tabungan, sumber data indikator pending, maupun fungsi reload server.
 Sinkronisasi pada perangkat produksi nyata (HP/laptop akun BOS) belum dijalankan; bukti berasal dari
 mock deterministik dan aplikasi yang sama di lingkungan lokal. Default tanggal diuji pada zona waktu
 mesin uji (Asia/Jakarta).
+
+---
+
+## Rilis 2026-12-01b - Batch 16 lanjutan (durabilitas data, posisi modal, default budget, tanggal TODAY)
+
+| Item | Nilai |
+|---|---|
+| Commit aplikasi | (lihat commit Batch 16 lanjutan) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | TIDAK diubah |
+
+### AKAR MASALAH & PERBAIKAN
+- P1 Backup tidak lengkap: `exportJSON()` hanya memuat transactions/investments/settings sehingga
+  pekerjaan yang BELUM tersinkron tidak ikut ter-backup. Kini `syncQueue` + `syncRetired`
+  disertakan (tidak ada yang dihapus; restore tetap melalui `validateBackup`/`restoreBackup`).
+- P2 Modal input menempel ke dasar layar (`align-items: flex-end` bawaan) sehingga kurang nyaman
+  dan berisiko tertutup keyboard. Kini `#tx-modal` dan `#invest-modal` dipusatkan dengan
+  `max-height: 86dvh`, padding safe-area, scroll internal, dan `scroll-margin` pada field aktif.
+- P3 Default budget profil baru adalah 200.000/5.000.000. Kini DEFAULT_SETTINGS bernilai
+  **0** (hanya saat kunci pengaturan belum ada) dan nilai 0 dihormati (fallback `|| 200000`
+  diganti pemeriksaan eksplisit). Anggaran tersimpan tidak pernah tertimpa.
+- P4 Beberapa perhitungan "hari ini" memakai UTC (`toISOString()`): `getRelativeDate()`,
+  `toIsoDate_()`, `getDailyMetrics()`, dan fallback penyimpanan. Kini seluruhnya memakai
+  komponen tanggal LOKAL perangkat.
+
+### BUKTI
+- Verifikasi browser Batch 16 lanjutan: **40/40 lulus** (budget 0 & tidak tertimpa 350.000,
+  TODAY lokal, backup memuat antrean, tiga modal terpusat & tidak terpotong di
+  1280/1660/390/360/414, 0 exception).
+- Regresi: Batch 16 26/26, B15 35/35, B12 20/20, unit 15/15, client-ref 11/11, e2e-smoke 8/8,
+  e2e-edit 9/9.
+- Produksi live: token `20261130h`; store.js memuat default budget 0, `todayLocalIso_`,
+  dan `syncQueue` pada backup; CSS memuat aturan modal terpusat + `dvh`.
+
+**Rollback:** `git revert <commit Batch 16 lanjutan> && git push`. Tanpa perubahan backend/database.
+
+### BELUM terverifikasi
+Sinkronisasi pada perangkat produksi nyata (HP/laptop akun BOS) dan perilaku keyboard virtual
+Android nyata (bukan emulasi viewport) belum dijalankan; bukti dari mock deterministik lokal.

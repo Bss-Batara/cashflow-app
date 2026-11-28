@@ -936,7 +936,7 @@ class FinApp {
       for (let i = 6; i >= 0; i--) {
         const d = new Date();
         d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().split('T')[0];
+        const dateStr = window.financeStore && typeof window.financeStore.todayLocalIso_ === 'function' ? window.financeStore.todayLocalIso_() : (function () { const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })();
         const dayName = d.toLocaleDateString('id-ID', { weekday: 'short' });
 
         let inc = 0;
@@ -1947,7 +1947,7 @@ class FinApp {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `cashflow-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `cashflow-backup-${(window.financeStore && window.financeStore.todayLocalIso_ ? window.financeStore.todayLocalIso_() : new Date().toISOString().split('T')[0])}.json`;
     a.click();
     this.showToast('File Backup JSON berhasil diunduh');
   }

@@ -13,16 +13,21 @@ const STORAGE_KEYS = {
 
 // Initial Mock Data
 const DEFAULT_SETTINGS = {
-  dailyBudget: 200000,
-  monthlyBudget: 5000000,
+  // Batch 16 (P3): profil BARU dimulai dari Rp 0 (belum ada anggaran).
+  // Nilai ini hanya dipakai saat kunci pengaturan belum ada sama sekali, sehingga
+  // anggaran pengguna yang sudah tersimpan TIDAK pernah tertimpa.
+  dailyBudget: 0,
+  monthlyBudget: 0,
   currency: 'IDR',
   theme: 'dark'
 };
 
 const getRelativeDate = (dayOffset = 0) => {
+  // Batch 16 (P4): tanggal LOKAL perangkat (sebelumnya toISOString/UTC -> bisa geser hari).
   const d = new Date();
   d.setDate(d.getDate() + dayOffset);
-  return d.toISOString().split('T')[0];
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 };
 
 
@@ -271,7 +276,7 @@ class FinanceStore {
     const transactions = this.getTransactions();
     const newTx = {
       id: 'tx-' + Date.now(),
-      date: tx.date || new Date().toISOString().split('T')[0],
+      date: tx.date || this.todayLocalIso_(),
       ...tx,
       amount: parseFloat(tx.amount) || 0
     };
@@ -298,7 +303,7 @@ class FinanceStore {
       amountMinor: Math.round(Number(tx.amount) || 0),
       currency: 'IDR',
       categoryId: categoryId,
-      transactionDate: tx.date || new Date().toISOString().split('T')[0],
+      transactionDate: tx.date || this.todayLocalIso_(),
       wallet: tx.wallet || '',
       note: tx.note || ''
     });
@@ -347,7 +352,7 @@ class FinanceStore {
       units: parseFloat(inv.units) || 0,
       unitName: inv.unitName || (inv.category === 'Saham' ? 'lot' : 'unit'),
       unitMultiplier: multiplier,
-      dateBought: inv.dateBought || new Date().toISOString().split('T')[0],
+      dateBought: inv.dateBought || this.todayLocalIso_(),
       notes: inv.notes || ''
     };
     investments.unshift(newInv);
@@ -446,14 +451,27 @@ class FinanceStore {
     };
   }
 
+  /** Tanggal hari ini menurut zona waktu LOKAL perangkat (bukan UTC). */
+  todayLocalIso_() {
+    return this.localIsoOffset_(0);
+  }
+
+  /** Tanggal lokal bergeser sejumlah hari (negatif = ke belakang). */
+  localIsoOffset_(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + (Number(days) || 0));
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
   getDailyMetrics(targetDate = null) {
-    const dateStr = targetDate || new Date().toISOString().split('T')[0];
+    const dateStr = targetDate || this.todayLocalIso_();
     const transactions = this.getTransactions();
     const settings = this.getSettings();
 
     const todayExpenses = transactions.filter(tx => tx.type === 'expense' && tx.date === dateStr);
     const totalToday = todayExpenses.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
-    const dailyLimit = settings.dailyBudget || 200000;
+    const dailyLimit = settings.dailyBudget !== undefined && settings.dailyBudget !== null ? Number(settings.dailyBudget) : 0;
     const remaining = dailyLimit - totalToday;
     const usagePercent = dailyLimit > 0 ? Math.min(100, (totalToday / dailyLimit) * 100) : 0;
 
@@ -544,7 +562,11 @@ class FinanceStore {
       counts: { transactions: transactions.length, investments: investments.length },
       settings: this.getSettings(),
       transactions: transactions,
-      investments: investments
+      investments: investments,
+      // Batch 16 (P1): sertakan antrean yang BELUM tersinkron + daftar tertunda supaya
+      // pekerjaan yang belum terkirim ikut tersimpan di berkas backup (tidak hilang).
+      syncQueue: this.getSyncQueue(),
+      syncRetired: (() => { try { return JSON.parse(localStorage.getItem('cf.syncRetired.v1') || '[]'); } catch (error) { return []; } })()
     }, null, 2);
   }
 
@@ -775,7 +797,7 @@ window.financeStore = new FinanceStore();
           units: 1,
           unitName: 'rupiah',
           unitMultiplier: 1,
-          dateBought: inv.dateBought || new Date().toISOString().split('T')[0],
+          dateBought: inv.dateBought || this.todayLocalIso_(),
           notes: inv.notes || ''
         });
         await this.syncInvestmentsFromApi_();
