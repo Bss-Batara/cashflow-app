@@ -642,3 +642,59 @@ mesin uji (Asia/Jakarta).
 ### BELUM terverifikasi
 Sinkronisasi pada perangkat produksi nyata (HP/laptop akun BOS) dan perilaku keyboard virtual
 Android nyata (bukan emulasi viewport) belum dijalankan; bukti dari mock deterministik lokal.
+
+---
+
+## Rilis 2026-12-01c - Batch 16 P0 darurat (integritas data) + P5
+
+| Item | Nilai |
+|---|---|
+| Commit aplikasi | **731b898** |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | TIDAK diubah |
+
+### AKAR MASALAH P0 - transaksi menghilang (bukti kode)
+`mergeTransactionsWithQueue_()` dan `mergeInvestmentsWithQueue_()` menyusun daftar lokal HANYA dari
+**baris server + item antrean**. Baris lokal yang TIDAK ada di server dan TIDAK ada di antrean
+(mis. pengiriman gagal dan item antreannya sudah dibuang) **dibuang tanpa jejak** setiap kali
+aplikasi menarik data (login, tab aktif, berkala) -> transaksi yang baru dicatat bisa menghilang.
+Selain itu `saveTransactions()/saveInvestments()` menulis ke localStorage **tanpa** penanganan
+error maupun verifikasi tulis -> kegagalan penyimpanan (mis. kuota penuh) bisa tampak "sukses".
+
+### PERBAIKAN
+1. `preservedLocalTransactions_()` / `preservedLocalInvestments_()`: baris lokal yang belum diakui
+   server **dipertahankan** (ditandai pending) sehingga tidak hilang saat pull. Pengantrean ulang
+   otomatis **sengaja tidak** dilakukan: id lokal != id server dan hal itu terbukti menghasilkan
+   DUPLIKAT pada pengujian; pengiriman ulang tetap tersedia lewat tombol "Muat Ulang dari Server".
+2. `saveTransactions()/saveInvestments()`: tulis lalu **verifikasi baca-ulang**; bila gagal,
+   `lastStorageError` diisi dan error ditulis ke console -> tidak ada klaim sukses palsu.
+3. Baris yang menunggu void tetap tidak dihidupkan kembali.
+4. **P5**: `.modal-content` hanya membulat di ATAS (gaya bottom-sheet lama) sehingga sudut bawah
+   modal Rp Nabung tampak persegi; kini keempat sudut membulat + `background-clip: padding-box`.
+
+### STATUS P0-P5
+- P0 (data hilang) - **DONE** (akar masalah diperbaiki + 7/7 uji integritas).
+- P1 (posisi modal Android) - **DONE** (dipusatkan, dvh, safe area, scroll, scroll-margin).
+- P2 (default budget Rp 0) - **DONE** (profil baru; anggaran tersimpan tidak tertimpa).
+- P3 (Pengeluaran Hari Ini) - **DONE** (tanggal lokal konsisten; getDailyMetrics/toIsoDate_/getRelativeDate).
+- P4 (jarak dot Android) - **DONE** (8px khusus max-width 767px; desktop tidak berubah).
+- P5 (sudut modal Rp Nabung) - **DONE** (keempat sudut membulat).
+
+### BUKTI PENGUJIAN
+- Verifikasi P0 (integritas data): **7/7 lulus** - transaksi lokal tanpa antrean bertahan setelah
+  pull (nominal utuh), tabungan lokal bertahan, baris menunggu void tidak dihidupkan, kegagalan
+  penyimpanan tercatat, 0 exception.
+- Regresi: B16 **26/26**, B17 **40/40**, B15 **35/35**, B12 **20/20**, unit **15/15**,
+  client-ref **11/11**, e2e-smoke **8/8**, e2e-edit **9/9**.
+
+### SUMBER DATA yang masih dapat memuat transaksi hilang (untuk pemulihan)
+`cf.transactions.v1` (localStorage perangkat), `cf.syncQueue.v1` (antrean), `cf.syncRetired.v1`
+(operasi yang targetnya sudah tidak ada di server, payload tersimpan), serta backup JSON
+(sejak Batch 16 memuat transactions + investments + settings + antrean). Pemulihan sebaiknya
+dilakukan dengan membandingkan isi tersebut, BUKAN dengan menimpa data secara massal.
+
+**Rollback:** `git revert 731b898 && git push`. Tanpa perubahan backend/database.
+
+### BELUM terverifikasi
+Sinkronisasi pada perangkat produksi nyata (HP/laptop BOS) dan keyboard virtual Android asli belum
+diuji; bukti dari mock deterministik dan aplikasi yang sama di lingkungan lokal.
