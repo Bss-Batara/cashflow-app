@@ -241,3 +241,46 @@ menghapus data browser kecuali sudah dipastikan tersinkron.
 - CI: *Validate CashFlow* **success**; *pages build and deployment* **success**.
 
 **Rollback:** `git revert 5969fa8 && git push`. Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-11-29c — Batch 8 (akar masalah delete + sync, kartu dinamis mobile, Date Range)
+
+| Item | Nilai |
+|---|---|
+| Frontend commit | **e60d6b6** (production) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | tidak berubah (tidak diperlukan) |
+
+### Akar masalah: record terhapus muncul kembali setelah refresh (J)
+Pada `js/app.js` → `processSyncQueue()`, cabang void berbentuk:
+`if (row && row.status !== 'void') { …POST void… }` lalu **selalu** `store.removeSyncItem(item.id)`.
+Jika baris **tidak ditemukan** pada pembacaan server (hasil transien / parameter tidak memberi baris), void **tidak pernah dikirim** tetapi item antrean tetap dihapus seolah sukses → server masih menyimpan baris **aktif** → record muncul kembali setelah refresh. Bug setara ada pada void investasi/tabungan.
+
+### Perbaikan (bukan workaround)
+- Helper `findServerRowForVoid_()` + `ensureVoidedOnServer_()`: baris ditemukan & aktif → POST void (dengan `expectedVersion`); **konflik versi** (perangkat lain sempat mengubah) → void diulang **tanpa** `expectedVersion` (void idempoten di backend; niat pengguna = menghapus); baris tidak ditemukan → **baca ulang sekali**; bila tetap tidak ada, memang tidak ada yang perlu di-void.
+- Item antrean **hanya** dihapus setelah kepastian server. Bila gagal, item **dipertahankan** dan `mergeTransactionsWithQueue_` menyembunyikan baris (pendingVoid) → tidak muncul kembali, dan perangkat lain tidak menerima baris aktif yang seharusnya sudah dihapus.
+- `deleteTransaction`/`deleteInvestment` **tidak lagi mengklaim sukses** bila void belum diakui server (toast: *"Dihapus lokal — belum terkonfirmasi server, akan dicoba lagi"*).
+
+### Konsistensi antar perangkat (I)
+Sumber kebenaran tetap **server**; cache lokal tidak diperlakukan sebagai terkonfirmasi (status `pending`); `client_ref`, idempotensi, antrean offline, dan retry **tidak diubah**. Karena penghapusan kini terjamin sampai server, perangkat kedua yang melakukan pull tidak lagi menerima baris yang sudah dihapus.
+
+### Revisi lain
+- **A/B/H**: latar kartu Total Kekayaan Bersih & Arus Kas Bersih dinamis (≤ 0 merah, > 0 hijau) dengan seluruh teks **putih** — diverifikasi pada **desktop 1280, mobile 390, dan 360×640** (bug mobile diuji dengan pengukuran nyata, bukan asumsi; hasilnya konsisten di ketiga viewport).
+- **F**: default Date Range = tanggal 1 bulan berjalan → hari ini (mis. 01/11/2026 – 29/11/2026). Default dihitung ulang saat modal dibuka kecuali pengguna pernah memilih sendiri (flag `manual`); Reset → default; **Close tidak menerapkan**; Confirm menerapkan; pemilihan manual tidak terganggu.
+- **G**: modal Date Range tidak lagi menempel di dasar layar dan tidak terpotong (posisi proporsional, `max-height: 92vh`, scroll internal, penyesuaian layar pendek); From/To/Reset/Close/Confirm lengkap.
+- **C1**: grafik Histori Menabung dipindah ke **atas** Daftar Sumber Pemasukan (terverifikasi juga di produksi: posisi grafik 25.525 < daftar 26.424 pada HTML live).
+- **D/E**: judul **TOTAL NOMINAL TABUNGAN** + ikon celengan; subtitle laporan, kedua helper rasio dengan bold, dan persentase kategori lebih kecil + muted — dipastikan tetap benar.
+
+### Bukti pengujian
+- Verifikasi Batch 8: **28/28 lulus** (termasuk uji J dengan API tiruan: void tetap terkirim saat pembacaan pertama kosong; konflik versi diulang; gagal → antrean dipertahankan & record tidak muncul kembali; dan warna kartu pada 3 viewport).
+- Verifikasi Batch 7: **27/27**, Batch 6: **23/23** (dua asersi lama diselaraskan karena elemen yang diuji memang sudah dihapus/digantikan revisi lebih baru — bukan pelemahan test).
+- Regression: unit **15/15**, client-ref **11/11**, e2e-smoke **8/8**, e2e-edit **9/9**.
+- Struktur HTML seimbang (div 192/192, section 7/7); **0 exception JavaScript**; responsif 1280/390/360 tanpa overflow.
+- Produksi live: token `?v=20261129c`; urutan grafik↔daftar benar; kartu dinamis & targetnya ADA; kartu yang dihapus tetap terhapus; `js/app.js` memuat `ensureVoidedOnServer_` + toast jujur + recheck transien; `js/date-range.js` memuat default bulan berjalan; `css/style.css` memuat posisi modal & warna kartu.
+- CI: *Validate CashFlow* **success**; *pages build and deployment* **success**.
+
+### Catatan insiden (transparan)
+Saat menerapkan perbaikan J, satu penyuntingan blok sempat memotong ekor `js/app.js`. Berkas dipulihkan **tanpa operasi git destruktif** (membaca blob `HEAD` dan menuliskannya kembali sebagai UTF-8/CRLF), lalu diff terhadap `HEAD` dipastikan **kosong** sebelum perbaikan diterapkan ulang secara **literal-eksak**; hasil akhir: jumlah method 69 (67 + 2 helper baru) dan `node --check` lulus. Tidak ada pekerjaan pengguna yang hilang.
+
+**Rollback:** `git revert e60d6b6 && git push`. Tanpa perubahan backend/database.
