@@ -1656,3 +1656,12 @@ body.cf-authed .sync-status {
   .cf-sync-row { gap: 8px; justify-content: flex-start; }
   #pending-sync-indicator { width: fit-content; max-width: 100%; margin-top: 12px; }
 }
+
+/* ==========================================================================
+   Batch 16 (1) - jarak titik status pada ANDROID.
+   Sebelumnya gap 0 sehingga titik menempel tombol. Aturan ini dibatasi pada
+   max-width: 767px sehingga tata letak DESKTOP tidak tersentuh sama sekali.
+   ========================================================================== */
+@media (max-width: 767px) {
+  .cf-sync-row { gap: 8px; }
+}

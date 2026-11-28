@@ -606,6 +606,23 @@ class FinApp {
     if (window.FinCharts) setTimeout(() => window.FinCharts.renderCashFlowChart('expense-history-chart', series), 30);
   }
 
+  /**
+   * Tanggal hari ini menurut zona waktu LOKAL perangkat (BUKAN UTC).
+   * Sebelumnya aplikasi memakai new Date().toISOString() yang menggeser tanggal
+   * (di WIB/UTC+7, antara 00:00-06:59 tanggal default menjadi HARI KEMARIN).
+   */
+  todayLocalIso_() {
+    return this.localIsoOffset_(0);
+  }
+
+  /** Tanggal lokal bergeser sejumlah hari (negatif = ke belakang). */
+  localIsoOffset_(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + (Number(days) || 0));
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
   renderExpenses() {
     const daily = window.financeStore.getDailyMetrics();
     const sumEl = document.getElementById('expense-today-sum');
@@ -626,13 +643,10 @@ class FinApp {
 
     // Filter transactions
     const allTx = window.financeStore.getTransactions().filter(t => t.type === 'expense');
-    const todayStr = new Date().toISOString().split('T')[0];
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const sevenDaysStr = sevenDaysAgo.toISOString().split('T')[0];
+    // Batch 16: filter berbasis tanggal LOKAL (sebelumnya UTC sehingga meleset di dini hari).
+    const todayStr = this.todayLocalIso_();
+    const yesterdayStr = this.localIsoOffset_(-1);
+    const sevenDaysStr = this.localIsoOffset_(-7);
     const monthPrefix = todayStr.substring(0, 7);
 
     let filtered = allTx.filter(t => {
@@ -1464,7 +1478,7 @@ class FinApp {
       title: tx.title,
       amount: parseFloat(tx.amount) || 0,
       category: tx.category,
-      date: tx.date || new Date().toISOString().split('T')[0],
+      date: tx.date || this.todayLocalIso_(),
       wallet: tx.wallet || 'Utama',
       note: tx.note || ''
     };
@@ -1581,7 +1595,7 @@ class FinApp {
       }
       if (amountInput) this.updateAmountPreview(amountInput.value);
     } else {
-      if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+      if (dateInput) dateInput.value = this.todayLocalIso_(); // Batch 16: tanggal lokal, hanya untuk record BARU
       if (amountInput) amountInput.value = '';
       if (titleInput) titleInput.value = '';
       const preview = document.getElementById('tx-amount-preview');
@@ -1683,7 +1697,7 @@ class FinApp {
     const amount = parseFloat(document.getElementById('tx-input-amount')?.value);
     const title = document.getElementById('tx-input-title')?.value.trim();
     const category = document.getElementById('tx-input-category')?.value || 'Lain-lain';
-    const date = document.getElementById('tx-input-date')?.value || new Date().toISOString().split('T')[0];
+    const date = document.getElementById('tx-input-date')?.value || this.todayLocalIso_();
 
     if (!amount || amount <= 0 || !title) {
       alert('Mohon isi nominal dan keterangan transaksi dengan benar.');
@@ -1721,7 +1735,7 @@ class FinApp {
   // --- Investment Modal & Form (Rp Nabung) ---
   openInvestModal() {
     const dateInput = document.getElementById('invest-input-date');
-    if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+    if (dateInput) dateInput.value = this.todayLocalIso_(); // Batch 16: tanggal lokal untuk record BARU
     
     const buyPriceInput = document.getElementById('invest-input-buyprice');
     if (buyPriceInput) buyPriceInput.value = '';
@@ -1817,7 +1831,7 @@ class FinApp {
     e.preventDefault();
     const category = document.getElementById('invest-input-category')?.value || 'Dana Darurat';
     const buyPrice = parseFloat(document.getElementById('invest-input-buyprice')?.value);
-    const dateBought = document.getElementById('invest-input-date')?.value || new Date().toISOString().split('T')[0];
+    const dateBought = document.getElementById('invest-input-date')?.value || this.todayLocalIso_();
     const notes = document.getElementById('invest-input-notes')?.value.trim() || '';
 
     if (!buyPrice || buyPrice <= 0) {
