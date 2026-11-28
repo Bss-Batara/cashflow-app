@@ -358,3 +358,36 @@ Saat menerapkan perbaikan J, satu penyuntingan blok sempat memotong ekor `js/app
 **Catatan interpretasi (transparan):** grafik **Alokasi Aset Investasi** berada di halaman **Ringkasan**, bukan halaman Tabungan. Karena B10-02 meminta kartu net worth "tepat di bawah pie chart alokasi" pada halaman Tabungan, kartu ditempatkan **tepat di bawah area grafik halaman Tabungan** (Histori Tabungan) — posisi terdekat yang konsisten dengan maksud revisi. Bila diinginkan pie chart alokasi ikut dipindahkan/ditambahkan ke halaman Tabungan, itu perubahan terpisah yang dapat dikerjakan pada batch berikutnya.
 
 **Rollback:** `git revert f6facff && git push`. Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-11-30b — Batch 11 (pulihkan Desktop + kartu Total Net Worth di Ringkasan)
+
+| Item | Nilai |
+|---|---|
+| Frontend commit | **422bc49** (perbaikan) · **3070a6a** (penyesuaian asersi test) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | tidak berubah |
+
+### AKAR MASALAH regresi layout Desktop (B11-01/B11-03)
+CSS Batch 10 menambahkan aturan **global** `.mobile-nav { display: flex; … }` **tanpa media query**. Karena berada lebih akhir di berkas dengan spesifisitas sama, aturan itu **menimpa** aturan desktop `.mobile-nav { display: none; }` → **navigasi bawah mobile ikut tampil di Desktop** di semua halaman dan menutupi konten (termasuk Recent Transactions serta kartu Total Kekayaan Bersih di sidebar).
+
+**Perbaikan:**
+- Seluruh aturan nav mobile (6 item, ukuran font/ikon) kini **dibatasi** dalam `@media (max-width: 767px)`.
+- Ditambahkan `@media (min-width: 768px) { .mobile-networth-card { display: none !important } }` agar kartu mobile tidak pernah muncul di Desktop.
+- Tidak ada perubahan di luar lingkup (tak ada halaman lain yang diubah).
+
+### B11-02 Kartu TOTAL NET WORTH → **halaman Ringkasan, tepat di bawah pie chart Alokasi Aset Investasi**
+Kartu dipindahkan dari halaman Tabungan ke Ringkasan (posisi yang diminta). Hanya tampil pada breakpoint mobile; memakai desain kartu yang sama; menampilkan nilai Total Net Worth + deskripsi **"Kas + Nilai Investasi"**; warna dinamis **> 0 hijau / ≤ 0 merah** dengan teks putih; memakai data nyata aplikasi; **tidak ada kartu ganda**; rumus tidak diubah.
+
+### B11-04
+Recent Transactions Desktop kembali normal setelah nav mobile tidak lagi menutupi konten: baris proporsional (lebar ≥ 50% area konten pada 1280 & 1660), tidak terpotong, tombol Edit/Hapus tidak merusak tata letak. Perilaku mobile tidak diubah.
+
+### Bukti verifikasi
+- **Verifikasi Batch 11: 27/27 lulus** pada **1280×900, 1660×900, 390×844, 360×640, 414×896**: nav bawah `display: none` di Desktop; kartu net worth sidebar terlihat & tidak terpotong; Recent Transactions lebar memadai & tanpa clipping; kartu net worth muncul di Ringkasan **tepat setelah pie chart** (diverifikasi lewat urutan DOM); warna hijau (nilai > 0) & merah (nilai ≤ 0) dengan teks putih; tanpa overflow horizontal; tanpa exception.
+- Regresi: B10 **35/35**, B9 **23/23**, B8 **28/28**, B7 **27/27**, B6 **23/23**, uji dua perangkat **16/16**.
+- Project: unit **15/15**, client-ref **11/11**, e2e-smoke **8/8**, e2e-edit **9/9**.
+- Dua asersi test lama diselaraskan karena revisi yang menggantikannya (lokasi kartu net worth dipindah ke Ringkasan; jumlah kartu Ringkasan menjadi 5) — **bukan pelemahan test**: asersi baru lebih spesifik (4 kartu metrik wajib berdasarkan id + keberadaan kartu net worth mobile + urutannya setelah pie chart).
+- Token cache `?v=20261130b`.
+
+**Rollback:** `git revert 422bc49 && git push` (test: `git revert 3070a6a`). Tanpa perubahan backend/database.
