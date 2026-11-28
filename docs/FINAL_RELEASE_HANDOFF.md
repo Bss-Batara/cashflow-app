@@ -284,3 +284,44 @@ Sumber kebenaran tetap **server**; cache lokal tidak diperlakukan sebagai terkon
 Saat menerapkan perbaikan J, satu penyuntingan blok sempat memotong ekor `js/app.js`. Berkas dipulihkan **tanpa operasi git destruktif** (membaca blob `HEAD` dan menuliskannya kembali sebagai UTF-8/CRLF), lalu diff terhadap `HEAD` dipastikan **kosong** sebelum perbaikan diterapkan ulang secara **literal-eksak**; hasil akhir: jumlah method 69 (67 + 2 helper baru) dan `node --check` lulus. Tidak ada pekerjaan pengguna yang hilang.
 
 **Rollback:** `git revert e60d6b6 && git push`. Tanpa perubahan backend/database.
+
+---
+
+## Rilis 2026-11-29d — Batch 9 (akar masalah data HP≠laptop + B9-01/04/05)
+
+| Item | Nilai |
+|---|---|
+| Frontend commit | **2640310** (production) |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | tidak berubah (tidak diperlukan) |
+
+### AKAR MASALAH data HP ≠ data laptop (Priority 0 / B9-02 / B9-03)
+`app.syncFromSpreadsheet()` — jalur yang dipanggil **saat login, saat tab kembali aktif, dan berkala** — memanggil aksi server **`list`**, sedangkan backend hanya mengenal **`listTransactions`** (`backend/apps-script/Api.gs` → `default: "Unsupported action: list"`). Akibatnya **setiap sinkronisasi selalu gagal**, error ditelan oleh `catch`, dan aplikasi **diam-diam memakai data lokal**:
+- tiap perangkat menyimpan snapshot `localStorage` sendiri → data HP ≠ data laptop;
+- perubahan/penghapusan di satu perangkat tidak pernah terlihat di perangkat lain (termasuk tabungan, karena jalur itu **tidak pernah menarik `listInvestments`**);
+- refresh/relogin tidak menjamin kedua perangkat identik.
+
+### Perbaikan (tanpa mengubah backend)
+- `syncFromSpreadsheet()` kini memakai **satu jalur tarik data yang sama** dan terbukti memetakan field server dengan benar: `store.syncFromApi()` (transaksi + kategori), hasilnya tetap digabung dengan antrean (`mergeTransactionsWithQueue_`) sehingga pekerjaan yang belum terkirim tidak hilang.
+- **Tabungan ikut ditarik** pada setiap sinkronisasi (`syncInvestmentsFromApi_`).
+- **Status sinkronisasi jujur**: kegagalan dicatat pada `lastSyncError`, indikator diperbarui, dan pengguna diberi pesan — bukan menampilkan data lokal seolah data server.
+- Penghapusan mengikuti perbaikan Batch 8 (void harus diakui server sebelum item antrean dibuang; toleransi konflik versi) → **tidak ada resurrection**.
+
+### B9-01 / B9-04 / B9-05
+- **B9-01**: ikon mata pada **Password Baru** (`#cf-reset-pass`) dan **Ulangi Password** (`#cf-reset-pass2`) di halaman Reset Password; toggling **independen per field**, area sentuh ≥34px, padding input disesuaikan; validasi password tidak diubah.
+- **B9-04**: modal Rp Nabung di mobile **naik ke atas** (top ≈ 10px, sebelumnya menempel dasar), tinggi efisien + scroll internal, tidak terpotong keyboard/nav bawah, tombol simpan terjangkau.
+- **B9-05**: modal Date Range — **semua sudut membulat**, terpusat horizontal & vertikal, proporsional, tidak terpotong pada **390×844, 360×640, 414×896**; From/To/Reset/Close/Confirm & filter tetap.
+
+### Bukti pengujian
+- **UJI DUA PERANGKAT NYATA — 16/16 lulus**: dua profil browser berbeda (A laptop 1280×900, B ponsel 390×844), akun & server tiruan yang sama (kontrak backend sama, **tanpa menyentuh data produksi**). Terbukti: A membuat → B melihat; B membuat → A melihat; tanpa duplikat; **B menghapus → server void → A tidak melihatnya lagi**; **setelah REFRESH kedua perangkat data identik dan record terhapus tetap terhapus**; offline → antrean bertahan → online → terkirim **tepat sekali**.
+  Catatan: uji ini akan **gagal** pada versi sebelum perbaikan, karena `list` tidak didukung server tiruan.
+- Verifikasi browser: Batch 9 UI **23/23**, Batch 8 **28/28**, Batch 7 **27/27**, Batch 6 **23/23**.
+- Regression: unit **15/15**, client-ref **11/11**, e2e-smoke **8/8**, e2e-edit **9/9**; 0 exception; tanpa overflow di semua ukuran mobile yang diuji.
+- Produksi live: token `?v=20261129d`; `js/app.js` **tidak lagi** memakai aksi `list` (✓ `syncFromApi` + tarik tabungan + status jujur); `js/auth.js` memuat toggle reset password (dua field); `css/style.css` memuat toggle, modal Rp Nabung naik, dan radius modal Date Range.
+- CI: *Validate CashFlow* **success**; *pages build and deployment* **success**.
+
+### Yang BELUM terverifikasi (jujur)
+- **Sinkronisasi dua perangkat nyata pada akun produksi** (HP milik BOS ↔ laptop) belum dijalankan: memerlukan kredensial login dan akan menyentuh data nyata (dilarang tanpa izin). Yang terbukti adalah perilaku aplikasi terhadap **server dengan kontrak backend yang sama** pada dua klien terpisah. Setelah deploy, BOS dapat memverifikasi: buka di HP dan laptop dengan akun sama → tekan **Muat Ulang dari Server** pada salah satu → data harus identik; hapus di satu perangkat → perangkat lain tidak menampilkannya lagi setelah refresh.
+- Jika masih ada perbedaan setelah deploy: pastikan kedua perangkat sudah memuat versi baru (token `?v=20261129d`); bila ragu, lakukan hard-refresh sekali.
+
+**Rollback:** `git revert 2640310 && git push`. Tanpa perubahan backend/database.
