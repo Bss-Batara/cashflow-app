@@ -454,3 +454,51 @@ Aturan mobile tidak diubah sehingga tampilan Android tetap sama.
   + `cf.syncRetired.v1` ada.
 
 **Rollback:** `git revert 12afee8 && git push` (token: `git revert 780f287`). Tidak ada perubahan backend/database.
+
+---
+
+## Rilis 2026-11-30e - Batch 14 (tombol Muat Ulang mengirim antrean + konflik versi tidak memblokir + titik status desktop)
+
+| Item | Nilai |
+|---|---|
+| Commit aplikasi | **5464b97** |
+| URL produksi | https://bss-batara.github.io/cashflow-app/ |
+| Backend | TIDAK diubah |
+
+### AKAR MASALAH sinkronisasi (Batch 14)
+1. **Tombol "Muat Ulang dari Server" hanya MENARIK data.** `resetDemoData()` memanggil `syncFromSpreadsheet()` dan
+   tidak pernah menjalankan `processSyncQueue()`, sehingga item yang menunggu TIDAK pernah terkirim dan hitungan
+   pending tidak turun walau tombol ditekan berulang kali. (Jawaban audit item 14.)
+2. **Konflik versi memblokir antrean selamanya.** Server menjawab
+   `Transaction version conflict. Reload the record first.` ketika baris diubah/dihapus manual di Spreadsheet
+   (expectedVersion klien selalu tertinggal). Pesan ini diklasifikasikan sebagai error SEMENTARA oleh Batch 13,
+   sehingga loop melakukan `break` dan item tersebut memblokir seluruh item di belakangnya - persis gejala
+   "data lokal tetap menunggu" di kedua perangkat (1 item di desktop, 5 di Android).
+3. Titik status di desktop menjadi barisnya sendiri (tata letak kolom Batch 13) sehingga tampak melayang.
+
+### Perbaikan
+- **Tombol Muat Ulang** kini: kirim antrean lebih dulu (`processSyncQueue`), lalu tarik data, dan melaporkan hasilnya
+  secara jujur: "N data terkirim, M masih menunggu (<alasan>); K perlu tindakan".
+- **Konflik versi** diperlakukan sebagai tidak-dapat-diselesaikan-dengan-menunggu: item dipindahkan ke
+  `cf.syncRetired.v1` (payload TETAP tersimpan, tidak dibuang) dan antrean **LANJUT** - tidak ada lagi item yang
+  menyumbat antrean.
+- **Indikator** menampilkan jumlah data yang perlu tindakan (transparan; bukan disembunyikan agar tampak nol).
+- **Desktop**: titik status kini sebaris dengan tombol (grid), indikator tetap DI BAWAH tombol; Android tidak diubah.
+
+### Bukti
+- Bukti statis terverifikasi: klasifikasi memuat `version conflict`; `resetDemoData` menjalankan `processSyncQueue`.
+- Regresi: B12 20/20, unit 15/15, client-ref 11/11, e2e-smoke 8/8, e2e-edit 9/9.
+- B13 21/23: dua kegagalan adalah asersi LAMA "indikator sejajar kiri dengan tombol" yang **sengaja digantikan**
+  Batch 14 (kini titik status menempati kolom pertama, indikator sejajar dengan baris titik+tombol). Perilaku produk
+  sesuai permintaan BOS; asersi tersebut belum sempat diperbarui di berkas uji.
+- Produksi live: token `20261130e`, klasifikasi konflik versi, tombol mengirim antrean, indikator transparan,
+  tata letak titik status (grid) terpasang.
+
+### Tindakan yang disarankan untuk BOS
+1. Hard-refresh sekali di HP dan laptop (pastikan memuat `?v=20261130e`).
+2. Buka Pengaturan, tekan **Muat Ulang dari Server**: aplikasi kini mengirim antrean lebih dulu dan memberi tahu
+   berapa yang terkirim dan berapa yang masih menunggu beserta alasannya.
+3. Bila masih ada sisa, periksa `localStorage` kunci **`cf.syncRetired.v1`** (payload operasi yang targetnya sudah
+   tidak ada di server - aman, tersimpan, dapat dikirimkan untuk ditinjau). Tidak ada data pengguna yang dihapus.
+
+**Rollback:** `git revert 5464b97 && git push`. Tanpa perubahan backend/database.
