@@ -255,7 +255,7 @@ class FinApp {
       expenses: { title: 'Pengeluaran', desc: 'Jaga Pengeluaran dan Capai Target Tabungan' },
       income: { title: 'Pemasukan', desc: 'Tingkatkan Pendapatan dan Bangun Impian' },
       portfolio: { title: 'Tabungan', desc: 'Langkah Kecil Menabung dan Hasil Besar di Masa Depan' },
-      reports: { title: 'Analisis & Laporan', desc: 'Evaluasi kebiasaan finansial dan diversifikasi kekayaan Anda' },
+      reports: { title: 'Analisis & Laporan', desc: 'Evaluasi Kebiasaan Finansial dan Diversifikasi Kekayaan' },
       settings: { title: 'Pengaturan & Ekspor Data', desc: 'Kelola Batas Anggaran Belanja Harian, Ekspor ke Excel, dan Ganti Kata Sandi' }
     };
 
@@ -291,13 +291,14 @@ class FinApp {
   renderNetWorth() {
     const netWorth = window.financeStore.getNetWorth();
     const el = document.getElementById('sidebar-networth');
-    if (!el) return;
-    el.textContent = window.formatIDR(netWorth);
-    // Revisi BOS: warna mengikuti nilai aktual (<= 0 merah, > 0 hijau).
+    const badge = document.getElementById('networth-badge');
     const positive = Number(netWorth) > 0;
-    el.classList.toggle('text-income', positive);
-    el.classList.toggle('text-expense', !positive);
-    el.style.color = positive ? 'var(--income-color)' : 'var(--expense-color)';
+    if (el) el.textContent = window.formatIDR(netWorth);
+    if (badge) {
+      // Revisi BOS: LATAR kartu dinamis (<= 0 merah, > 0 hijau); teks tetap putih.
+      badge.classList.toggle('is-positive', positive);
+      badge.classList.toggle('is-negative', !positive);
+    }
   }
 
   // --- Dashboard View ---
@@ -449,6 +450,13 @@ class FinApp {
     const incomeEl = document.getElementById('dash-total-income');
     const expenseEl = document.getElementById('dash-total-expense');
     const netCashflowEl = document.getElementById('dash-net-cashflow');
+    // Revisi BOS: latar kartu Arus Kas Bersih mengikuti nilai (<= 0 merah, > 0 hijau).
+    const netflowCard = document.getElementById('dash-netflow-card');
+    if (netflowCard) {
+      const netPositive = Number(window.financeStore.getNetWorth() - window.financeStore.getPortfolioMetrics().totalCurrentValue) > 0;
+      netflowCard.classList.toggle('is-positive', netPositive);
+      netflowCard.classList.toggle('is-negative', !netPositive);
+    }
     const savingsRateEl = document.getElementById('dash-savings-rate');
     const portValEl = document.getElementById('dash-portfolio-val');
     const portGainEl = document.getElementById('dash-portfolio-gain');
@@ -915,7 +923,7 @@ class FinApp {
               <span style="width: 10px; height: 10px; border-radius: 3px; background: ${s.color};"></span>
               <span>${escapeHtml(s.label)}</span>
             </div>
-            <div class="font-bold">${window.formatIDR(s.value)} (${pct}%)</div>
+            <div class="font-bold">${window.formatIDR(s.value)} <span class="pct-muted">(${pct}%)</span></div>
           </div>
         `;
       }).join('');

@@ -1476,3 +1476,23 @@ body.cf-authed .sync-status {
 .range-field { text-align: center; }
 .range-field .text-xs, .range-field .form-control { text-align: center; }
 .range-foot { justify-content: space-between; }
+
+/* ==========================================================================
+   Batch 7: latar kartu dinamis (net worth & arus kas bersih) + persentase kategori
+   Aturan warna teks dibatasi pada kartu dinamis agar kontras tetap aman.
+   ========================================================================== */
+.networth-badge.is-positive, .metric-card.is-positive { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+.networth-badge.is-negative, .metric-card.is-negative { background: linear-gradient(135deg, #ef4444 0%, #be123c 100%); }
+.networth-badge.is-positive, .networth-badge.is-negative,
+.metric-card.is-positive, .metric-card.is-negative { color: #ffffff; }
+.networth-badge.is-positive .text-muted, .networth-badge.is-negative .text-muted,
+.networth-badge.is-positive .text-secondary, .networth-badge.is-negative .text-secondary,
+.metric-card.is-positive .metric-label, .metric-card.is-negative .metric-label,
+.metric-card.is-positive .metric-value, .metric-card.is-negative .metric-value,
+.metric-card.is-positive .metric-sub, .metric-card.is-negative .metric-sub {
+  color: #ffffff !important;
+}
+.metric-card.is-positive .metric-icon-wrap, .metric-card.is-negative .metric-icon-wrap {
+  background: rgba(255, 255, 255, 0.18) !important; color: #ffffff !important;
+}
+.pct-muted { font-size: 0.82em; font-weight: 500; color: var(--text-muted); }

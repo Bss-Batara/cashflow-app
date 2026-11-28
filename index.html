@@ -10,7 +10,7 @@
   <title>CashFlow - Catat Keuangan &amp; Tabungan</title>
   
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=20261129a">
+  <link rel="stylesheet" href="css/style.css?v=20261129b">
   <link rel="stylesheet" href="css/login.css?v=20261128c">
 </head>
 <body>
@@ -182,7 +182,7 @@
       </ul>
 
       <div class="sidebar-footer">
-        <div class="networth-badge">
+        <div id="networth-badge" class="networth-badge">
           <div class="text-xs text-muted">Total Kekayaan Bersih</div>
           <div id="sidebar-networth" class="text-lg font-bold">Rp 0</div>
           <div class="text-xs text-secondary" style="margin-top: 4px;">Kas + Nilai Investasi</div>
@@ -262,7 +262,7 @@
 
         <!-- Top Metrics Cards -->
         <div class="grid-4" style="margin-bottom: 20px;">
-          <div class="metric-card netflow">
+          <div id="dash-netflow-card" class="metric-card netflow">
             <div class="metric-top">
               <span class="metric-label">Arus Kas Bersih</span>
               <div class="metric-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div>
@@ -427,33 +427,15 @@
 
       <!-- VIEW 3: ARUS KAS & INCOME -->
       <section id="view-income" class="view-panel">
-        <div class="grid-3" style="margin-bottom: 20px;">
+        <div style="margin-bottom: 20px;">
           <div class="metric-card income">
             <div class="metric-top">
               <span class="metric-label">Total Pemasukan</span>
               <div class="metric-icon-wrap">💰</div>
             </div>
             <div id="income-total-val" class="metric-value text-income">Rp 0</div>
-            <div class="metric-sub">Akumulasi pemasukan aktif</div>
           </div>
 
-          <div class="metric-card netflow">
-            <div class="metric-top">
-              <span class="metric-label">Net Cash Inflow</span>
-              <div class="metric-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></div>
-            </div>
-            <div id="income-net-val" class="metric-value">Rp 0</div>
-            <div class="metric-sub">Pemasukan dikurangi pengeluaran</div>
-          </div>
-
-          <div class="metric-card portfolio">
-            <div class="metric-top">
-              <span class="metric-label">Tingkat Tabungan (Savings)</span>
-              <div class="metric-icon-wrap">📊</div>
-            </div>
-            <div id="income-savings-percent" class="metric-value" style="color: var(--income-color);">0%</div>
-            <div class="metric-sub">Target ideal: > 20%</div>
-          </div>
         </div>
 
         <div class="card" style="margin-bottom: 20px;">
@@ -486,7 +468,7 @@
       <section id="view-portfolio" class="view-panel">
         <div class="metric-card portfolio" style="margin-bottom: 20px;">
           <div class="metric-top">
-            <span class="metric-label">Total Tabungan Sekarang</span>
+            <span class="metric-label">Total Nominal Tabungan</span>
             <div class="metric-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16"/><path d="M6 19c0-4 2.7-7 6-7s6 3 6 7"/><path d="M12 12V6a2 2 0 0 1 4 0"/><circle cx="12" cy="4" r="1"/></svg></div>
           </div>
           <div id="port-total-value" class="metric-value" style="color: var(--accent-gold);">Rp 0</div>
@@ -569,7 +551,8 @@
                   <span class="font-medium">Rasio Tabungan & Investasi</span>
                   <span id="health-savings-rate" class="font-bold text-income">0%</span>
                 </div>
-                <div class="text-xs text-muted">Persentase penghasilan yang tidak habis dibelanjakan. Target sehat: minimal 20%.</div>
+                <div class="text-xs text-muted">Persentase Penghasilan yang Tidak Habis Dibelanjakan.</div>
+                <div class="text-xs text-muted">Target Sehat: <strong>Minimal 20%</strong></div>
               </div>
 
               <div style="background: var(--bg-card-subtle); padding: 14px; border-radius: var(--radius-md);">
@@ -577,7 +560,8 @@
                   <span class="font-medium">Rasio Pengeluaran Harian</span>
                   <span id="health-expense-rate" class="font-bold text-expense">0%</span>
                 </div>
-                <div class="text-xs text-muted">Beban pengeluaran terhadap total pemasukan. Idealnya di bawah 60%.</div>
+                <div class="text-xs text-muted">Beban Pengeluaran Terhadap Total Pemasukan.</div>
+                <div class="text-xs text-muted">Idealnya: <strong>Di Bawah 60%</strong></div>
               </div>
 
               <div style="background: var(--bg-card-subtle); padding: 14px; border-radius: var(--radius-md);">
@@ -879,13 +863,13 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/api.js?v=20261129a"></script>
-  <script src="js/store.js?v=20261129a"></script>
+  <script src="js/api.js?v=20261129b"></script>
+  <script src="js/store.js?v=20261129b"></script>
   <script src="js/charts.js?v=20261128c"></script>
-  <script src="js/auth.js?v=20261129a"></script>
-  <script src="js/date-range.js?v=20261129a"></script>
-  <script src="js/export-xlsx.js?v=20261129a"></script>
-  <script src="js/app.js?v=20261129a"></script>
+  <script src="js/auth.js?v=20261129b"></script>
+  <script src="js/date-range.js?v=20261129b"></script>
+  <script src="js/export-xlsx.js?v=20261129b"></script>
+  <script src="js/app.js?v=20261129b"></script>
 
   <!-- SERVICE WORKER (PWA installable) -->
   <script>
