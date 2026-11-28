@@ -622,6 +622,47 @@
     applyMode('login');
   };
 
+  /**
+   * B9-01: ikon mata pada input "Password Baru" dan "Ulangi Password" di halaman Reset
+   * Password. Kedua field di-toggle secara INDEPENDEN; validasi password tidak diubah.
+   */
+  function wireResetPasswordToggles_() {
+    ['cf-reset-pass', 'cf-reset-pass2'].forEach(id => {
+      const input = document.getElementById(id);
+      if (!input || input.dataset.eyeWired === '1') return;
+      input.dataset.eyeWired = '1';
+
+      const parent = input.parentElement;
+      if (parent) {
+        if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+        parent.classList.add('has-pw-toggle');
+      }
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pw-toggle cf-pw-toggle';
+      button.setAttribute('aria-label', 'Tampilkan atau sembunyikan password');
+      button.setAttribute('aria-pressed', 'false');
+      button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+      button.addEventListener('click', () => {
+        // Toggle hanya untuk field ini (independen dari field lainnya).
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        button.setAttribute('aria-pressed', show ? 'true' : 'false');
+        button.classList.toggle('is-visible', show);
+      });
+
+      (parent || input).appendChild(button);
+    });
+  }
+
+  // B9-01: pasang ikon mata pada field Reset Password (aman dipanggil berulang).
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireResetPasswordToggles_, { once: true });
+  else setTimeout(wireResetPasswordToggles_, 0);
+  window.addEventListener('hashchange', () => setTimeout(wireResetPasswordToggles_, 0));
+  document.addEventListener('click', () => setTimeout(wireResetPasswordToggles_, 0), true);
+
   window.cashflowAuth = {
     isAuthenticated: function () { return readSession() !== null; },
     session: function () { return readSession(); },

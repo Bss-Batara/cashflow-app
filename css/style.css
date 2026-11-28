@@ -1510,3 +1510,54 @@ body.cf-authed .sync-status {
 @media (max-height: 620px) {
   #range-modal { align-items: flex-start; padding-top: 20px; }
 }
+
+/* ==========================================================================
+   Batch 9
+   B9-01: ikon mata pada Reset Password (tiap field independen)
+   B9-04: modal Rp Nabung di mobile dinaikkan & tidak terpotong keyboard/nav bawah
+   B9-05: modal Date Range — sudut membulat penuh, benar-benar terpusat, ringkas
+   ========================================================================== */
+.has-pw-toggle { position: relative; }
+.cf-pw-toggle {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--text-muted); cursor: pointer; z-index: 2;
+}
+.cf-pw-toggle:hover { background: var(--bg-hover, rgba(15, 23, 42, 0.06)); color: var(--text-primary); }
+.cf-pw-toggle.is-visible { color: var(--primary); }
+.has-pw-toggle input { padding-right: 44px !important; }
+
+/* B9-04: modal Rp Nabung di mobile — naik ke atas, tinggi efisien, tetap dapat di-scroll */
+@media (max-width: 768px) {
+  #invest-modal { align-items: flex-start; padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  #invest-modal .modal-content {
+    border-radius: var(--radius-xl);
+    max-height: calc(100vh - 24px);
+    padding: 18px 16px 22px;
+    margin: 0 auto;
+  }
+  #invest-modal .modal-header { margin-bottom: 8px; }
+  #invest-modal .form-group { margin-bottom: 10px; }
+}
+@media (max-height: 640px) {
+  #invest-modal .modal-content { max-height: calc(100vh - 12px); padding-top: 14px; }
+}
+
+/* B9-05: modal Date Range — semua sudut membulat, terpusat, proporsional, tidak terpotong */
+#range-modal { align-items: center; justify-content: center; padding: 16px; }
+#range-modal .modal-content {
+  border-radius: var(--radius-xl);
+  max-width: 340px;
+  max-height: 88vh;
+  padding: 20px;
+  margin: auto;
+}
+@media (max-width: 480px) {
+  #range-modal { padding: 12px; }
+  #range-modal .modal-content { width: 100%; max-height: 86vh; padding: 18px 16px; }
+}
+@media (max-height: 620px) {
+  #range-modal { align-items: flex-start; padding-top: 16px; }
+  #range-modal .modal-content { max-height: calc(100vh - 32px); }
+}

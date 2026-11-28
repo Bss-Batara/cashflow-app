@@ -1231,28 +1231,45 @@ class FinApp {
     if (!api.getToken()) return null;
 
     try {
-      const [list, categories] = await Promise.all([
-        api.get('list'),
-        api.get('listCategories').catch(() => ({ items: [] }))
-      ]);
-      const categoryNames = new Map(
-        (categories && categories.items ? categories.items : [])
-          .map(category => [category.categoryId, category.displayName || category.name])
-      );
+      /**
+       * AKAR MASALAH SINKRONISASI ANTAR PERANGKAT (diperbaiki):
+       * Fungsi ini sebelumnya memanggil aksi 'list', sedangkan backend hanya mengenal
+       * 'listTransactions' (Api.gs → default: "Unsupported action"). Akibatnya SETIAP
+       * sinkronisasi — saat login, saat tab kembali aktif, dan berkala — selalu gagal,
+       * lalu aplikasi diam-diam memakai data LOKAL. Tiap perangkat pun menyimpan snapshot
+       * sendiri: data HP ≠ data laptop, dan penghapusan di satu perangkat tidak pernah
+       * terlihat di perangkat lain.
+       *
+       * Kini dipakai SATU jalur tarik data yang sama (store.syncFromApi) yang sudah
+       * terbukti memetakan field server dengan benar (transactionId, amountMinor, dst),
+       * dan hasilnya tetap digabung dengan antrean agar pekerjaan yang belum terkirim
+       * tidak hilang (mergeTransactionsWithQueue_).
+       */
+      const merged = await window.financeStore.syncFromApi();
 
-      const fromServer = this.mapSpreadsheetTransactions_(list && list.items, categoryNames);
-      // Data yang masih di antrean tidak boleh terhapus oleh hasil server.
-      const merged = window.financeStore.mergeTransactionsWithQueue_(fromServer);
-      window.financeStore.saveTransactions(merged);
+      // Tabungan/investasi WAJIB ikut ditarik pada setiap sinkronisasi. Sebelumnya data
+      // tabungan hanya ditarik setelah antrean selesai diproses, sehingga perangkat yang
+      // tidak melakukan perubahan tidak pernah menerima tabungan terbaru dari perangkat lain.
+      if (window.financeStore && typeof window.financeStore.syncInvestmentsFromApi_ === 'function') {
+        await window.financeStore.syncInvestmentsFromApi_().catch(error => {
+          console.warn('[CashFlow] Sinkronisasi tabungan gagal:', error && error.message);
+        });
+      }
+
+      this.lastSyncError = '';
+      this.updateSyncStatus();
       this.render();
       return merged;
     } catch (error) {
-      console.warn('[CashFlow] Sinkronisasi Spreadsheet gagal, memakai data lokal:', error.message);
+      // Status harus JUJUR: data lokal bukan data server.
+      this.lastSyncError = error && error.message ? String(error.message).slice(0, 120) : 'sinkronisasi gagal';
+      console.warn('[CashFlow] Sinkronisasi gagal, data lokal ditampilkan sementara:', this.lastSyncError);
+      this.updateSyncStatus();
       if (!options.silent) {
         const notDeployed = /Unsupported action|not found|tidak dikenal/i.test(String(error.message || ''));
         this.showToast(notDeployed
           ? 'Backend GAS belum diperbarui — deploy versi baru dulu'
-          : 'Gagal memuat data dari Spreadsheet');
+          : 'Gagal memuat data terbaru dari server — menampilkan data lokal');
       }
       return null;
     }
