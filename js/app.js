@@ -1115,6 +1115,140 @@ class FinApp {
   }
 
   // --- Reports View ---
+  /**
+   * REDESAIN LAPORAN: ringkasan keuangan berbasis RENTANG DATA AKTIF.
+   * Total Pemasukan, Total Pengeluaran, Total Tabungan + grafik 3 komponen
+   * dan indikator kesehatan keuangan dengan nilai nyata (bukan sekadar judul).
+   */
+  renderReportsSummary_() {
+    let wadah = document.getElementById('reports-summary');
+    if (!wadah) {
+      const view = document.getElementById('view-reports') || document.querySelector('.main-content');
+      if (!view) return;
+      wadah = document.createElement('div');
+      wadah.id = 'reports-summary';
+      view.insertBefore(wadah, view.firstChild);
+    }
+
+    const rentang = globalThis.cashflowDateRange;
+    const dalamRentang = (tanggal) => (!rentang || typeof rentang.matches !== 'function' || rentang.matches(String(tanggal || '').slice(0, 10)));
+    const trx = window.financeStore.getTransactions();
+    const pemasukan = trx.filter(t => t.type === 'income' && dalamRentang(t.date));
+    const pengeluaran = trx.filter(t => t.type === 'expense' && dalamRentang(t.date));
+    const totalIncome = pemasukan.reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    const totalExpense = pengeluaran.reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    const inv = (window.financeStore.getInvestments ? window.financeStore.getInvestments() : []) || [];
+    const invRentang = inv.filter(v => dalamRentang(v.dateBought));
+    const totalSavings = invRentang.reduce((a, v) => a + (Number(this.savingValue_(v)) || 0), 0);
+
+    // jumlah hari pada rentang aktif (dasar rasio harian)
+    const semuaTgl = trx.map(t => String(t.date || '').slice(0, 10)).filter(Boolean).sort();
+    let hari = 1;
+    if (rentang && typeof rentang.get === 'function') {
+      const r = rentang.get() || {};
+      const dari = new Date(String(r.from || semuaTgl[0] || '').slice(0, 10));
+      const sampai = new Date(String(r.to || semuaTgl[semuaTgl.length - 1] || '').slice(0, 10));
+      if (!isNaN(dari) && !isNaN(sampai)) hari = Math.max(1, Math.round((sampai - dari) / 86400000) + 1);
+    }
+
+    const savingsRatio = totalIncome > 0 ? (totalSavings / totalIncome) * 100 : 0;
+    const rataHarian = totalExpense / hari;
+    const settings = window.financeStore.getSettings ? window.financeStore.getSettings() : {};
+    const batasHarian = Number(settings && settings.dailyBudget) || 0;
+    const rasioHarian = batasHarian > 0 ? (rataHarian / batasHarian) * 100 : 0;
+    const rasioBeban = totalIncome > 0 ? (totalExpense / totalIncome) * 100 : 0;
+
+    const perKategori = new Map();
+    inv.forEach(v => { const k = String(v.category || 'Lainnya'); perKategori.set(k, (perKategori.get(k) || 0) + (Number(this.savingValue_(v)) || 0)); });
+    const totalPorto = [...perKategori.values()].reduce((a, b) => a + b, 0);
+    const urutKategori = [...perKategori.entries()].sort((a, b) => b[1] - a[1]);
+    const jumlahKategori = urutKategori.length;
+    const porsiTerbesar = totalPorto > 0 && jumlahKategori ? (urutKategori[0][1] / totalPorto) * 100 : 0;
+
+    const kartu = (judul, nilai, warna) => `<div class="card" style="padding:14px;"><div class="text-xs text-muted">${judul}</div><div class="font-bold" style="font-size:1.1rem; color:${warna};">${nilai}</div></div>`;
+    const barPorto = urutKategori.map((p) => {
+      const persen = totalPorto > 0 ? (p[1] / totalPorto) * 100 : 0;
+      return `<div><div style="display:flex; justify-content:space-between; font-size:0.8rem;"><span>${escapeHtml(p[0])}</span><span>${window.formatIDR(p[1])} (${persen.toFixed(1)}%)</span></div><div style="height:8px; border-radius:999px; background:var(--bg-card-subtle); margin-top:4px; overflow:hidden;"><div style="height:100%; width:${Math.max(2, Math.round(persen))}%; border-radius:999px; background:#065f46;"></div></div></div>`;
+    }).join('');
+
+    wadah.innerHTML = `
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header"><div class="card-title"><span>Ringkasan Keuangan (sesuai Rentang Data)</span></div></div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap:10px;">
+          ${kartu('Total Pemasukan', window.formatIDR(totalIncome), 'var(--income-color)')}
+          ${kartu('Total Pengeluaran', window.formatIDR(totalExpense), 'var(--expense-color)')}
+          ${kartu('Total Tabungan', window.formatIDR(totalSavings), '#065f46')}
+          ${kartu('Selisih (Pemasukan - Pengeluaran)', window.formatIDR(totalIncome - totalExpense), totalIncome - totalExpense >= 0 ? 'var(--income-color)' : 'var(--expense-color)')}
+        </div>
+        <div style="margin-top:14px;"><canvas id="reports-summary-chart" style="width:100%; height:220px;"></canvas></div>
+        <div style="margin-top:14px; display:flex; flex-direction:column; gap:4px;">
+          <div class="cb-row" style="padding:8px 0;">
+            <div style="display:flex; justify-content:space-between; gap:10px;"><span class="font-medium">Rasio Tabungan</span><span class="font-bold">${savingsRatio.toFixed(1)}%</span></div>
+            <div class="text-xs text-muted">Tabungan ${window.formatIDR(totalSavings)} dari pemasukan ${window.formatIDR(totalIncome)}</div>
+          </div>
+          <div class="cb-row" style="padding:8px 0;">
+            <div style="display:flex; justify-content:space-between; gap:10px;"><span class="font-medium">Rasio Pengeluaran Harian</span><span class="font-bold">${batasHarian > 0 ? rasioHarian.toFixed(1) + '% dari batas harian' : window.formatIDR(rataHarian) + ' / hari'}</span></div>
+            <div class="text-xs text-muted">Rata-rata ${window.formatIDR(rataHarian)} per hari selama ${hari} hari (batas harian ${window.formatIDR(batasHarian)})</div>
+          </div>
+          <div class="cb-row" style="padding:8px 0;">
+            <div style="display:flex; justify-content:space-between; gap:10px;"><span class="font-medium">Rasio Beban (Pengeluaran / Pemasukan)</span><span class="font-bold">${rasioBeban.toFixed(1)}%</span></div>
+          </div>
+          <div class="cb-row" style="padding:8px 0;">
+            <div style="display:flex; justify-content:space-between; gap:10px;"><span class="font-medium">Diversifikasi Portofolio</span><span class="font-bold">${jumlahKategori} kategori${totalPorto > 0 ? ' - terbesar ' + porsiTerbesar.toFixed(1) + '%' : ''}</span></div>
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">${barPorto || '<div class="text-xs text-muted">Belum ada aset tabungan.</div>'}</div>
+          </div>
+        </div>
+      </div>`;
+
+    // Grafik batang 3 komponen: Pemasukan, Pengeluaran, Tabungan (mengikuti rentang aktif).
+    const canvas = document.getElementById('reports-summary-chart');
+    if (canvas) {
+      const rasio = window.devicePixelRatio || 1;
+      const lebar = canvas.clientWidth || (canvas.parentElement ? canvas.parentElement.clientWidth : 320) || 320;
+      const tinggi = 220;
+      canvas.width = Math.round(lebar * rasio);
+      canvas.height = Math.round(tinggi * rasio);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(rasio, 0, 0, rasio, 0, 0);
+      ctx.clearRect(0, 0, lebar, tinggi);
+      const seri = [
+        { label: 'Pemasukan', nilai: totalIncome, warna: '#10b981' },
+        { label: 'Pengeluaran', nilai: totalExpense, warna: '#ef4444' },
+        { label: 'Tabungan', nilai: totalSavings, warna: '#065f46' }
+      ];
+      const maks = Math.max(1, totalIncome, totalExpense, totalSavings);
+      const dasar = tinggi - 34;
+      const kolom = (lebar - 48) / seri.length;
+      const lebarBar = Math.max(24, Math.min(90, kolom - 22));
+      seri.forEach((s, idx) => {
+        const x = 24 + idx * kolom + (kolom - lebarBar) / 2;
+        const h = Math.max(3, (s.nilai / maks) * (dasar - 30));
+        ctx.fillStyle = s.warna;
+        ctx.fillRect(x, dasar - h, lebarBar, h);
+        ctx.fillStyle = '#8b8b8b';
+        ctx.font = '600 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(s.label, x + lebarBar / 2, dasar + 16);
+        ctx.fillStyle = '#111111';
+        ctx.font = '700 11px system-ui, sans-serif';
+        ctx.fillText(window.formatIDR(s.nilai), x + lebarBar / 2, Math.max(12, dasar - h - 6));
+      });
+      ctx.strokeStyle = 'rgba(127,127,127,0.35)';
+      ctx.beginPath();
+      ctx.moveTo(12, dasar);
+      ctx.lineTo(lebar - 12, dasar);
+      ctx.stroke();
+    }
+
+    // Indikator kesehatan keuangan diisi nilai terukur (bukan hanya judul).
+    const sEl = document.getElementById('health-savings-rate');
+    const eEl = document.getElementById('health-expense-rate');
+    const aEl = document.getElementById('health-asset-count');
+    if (sEl) { sEl.textContent = savingsRatio.toFixed(1) + '%'; sEl.className = 'font-bold ' + (savingsRatio >= 20 ? 'text-income' : 'text-warning'); }
+    if (eEl) { eEl.textContent = rasioBeban.toFixed(1) + '%'; eEl.className = 'font-bold ' + (rasioBeban <= 60 ? 'text-income' : 'text-expense'); }
+    if (aEl) { aEl.textContent = jumlahKategori + ' kategori' + (totalPorto > 0 ? ' | terbesar ' + porsiTerbesar.toFixed(1) + '%' : ''); }
+  }
+
   renderReports() {
     const cf = window.financeStore.getCashFlowMetrics();
     const port = window.financeStore.getPortfolioMetrics();
@@ -1137,6 +1271,7 @@ class FinApp {
     if (aEl) {
       aEl.textContent = `${port.items.length} Aset (${Object.keys(port.categoryAllocation).length} Kategori)`;
     }
+    this.renderReportsSummary_();
     this.renderLargestExpenseBars_();
   }
 
