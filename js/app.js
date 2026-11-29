@@ -778,7 +778,7 @@ class FinApp {
       if (filtered.length === 0) {
         container.innerHTML = '<div class="text-sm text-muted" style="text-align: center; padding: 30px;">Tidak ada pengeluaran pada filter ini.</div>';
       } else {
-        container.innerHTML = filtered.map(tx => this.renderTransactionItem(tx, true)).join('');
+        this.renderTxTable_('expense-list-container', filtered, 'expense');
       }
     }
   }
@@ -822,9 +822,9 @@ class FinApp {
     const container = document.getElementById('income-list-container');
     if (container) {
       if (incomeTx.length === 0) {
-        container.innerHTML = '<div class="text-sm text-muted" style="text-align: center; padding: 30px;">Belum ada data pemasukan tercatat.</div>';
+        this.renderTxTable_('income-list-container', [], 'income');
       } else {
-        container.innerHTML = incomeTx.map(tx => this.renderTransactionItem(tx, true)).join('');
+        this.renderTxTable_('income-list-container', incomeTx, 'income');
       }
     }
   }
@@ -1165,6 +1165,48 @@ class FinApp {
   }
 
   // --- Transaction Item Template ---
+  /**
+   * TABEL transaksi untuk halaman Pengeluaran & Pemasukan — disamakan dengan pola tabel
+   * pada halaman Tabungan (kolom: Judul | Kategori | Nominal & Tanggal | Aksi), sehingga
+   * seluruh transaksi tercatat dalam histori dan SETIAP baris dapat diedit/dihapus.
+   * Edit memakai jalur yang sudah terbukti: openTxModal(type, tx) -> handleSaveTransaction.
+   */
+  renderTxTable_(containerId, rows, type) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    if (!rows || rows.length === 0) {
+      container.innerHTML = '<div class="table-scroll"><table class="invest-table"><tbody><tr><td colspan="4" style="text-align:center; color: var(--text-muted); padding: 26px;">Belum ada transaksi pada rentang ini.</td></tr></tbody></table></div>';
+      return;
+    }
+    const kepala = '<div class="table-scroll"><table class="invest-table"><thead><tr>' +
+      '<th>Judul</th><th>Kategori</th><th>Nominal &amp; Tanggal</th><th style="text-align: right;">Aksi</th>' +
+      '</tr></thead><tbody>';
+    const isi = rows.map(tx => {
+      const id = escapeHtml(String(tx.id));
+      const warna = tx.type === 'income' ? 'var(--income-color)' : 'var(--expense-color)';
+      const tanda = tx.type === 'income' ? '+' : '-';
+      return '<tr>' +
+        '<td><div class="font-bold">' + escapeHtml(tx.title || '-') + '</div>' +
+          (tx.note ? '<div class="text-xs text-muted">' + escapeHtml(tx.note) + '</div>' : '') + '</td>' +
+        '<td><span class="badge" style="background: var(--bg-card-subtle); color: var(--text-secondary);">' + escapeHtml(tx.category || '-') + '</span></td>' +
+        '<td><div class="font-bold" style="color: ' + warna + ';">' + tanda + ' ' + window.formatIDR(tx.amount) + '</div>' +
+          '<div class="text-xs text-muted">' + escapeHtml(String(tx.date || '').slice(0, 10)) + '</div></td>' +
+        '<td style="text-align: right; white-space: nowrap;">' +
+          '<button class="btn btn-secondary btn-sm" onclick="app.editTransactionById_(&quot;' + id + '&quot;, &quot;' + type + '&quot;)" title="Edit transaksi">&#9998;</button>' +
+          '<button class="btn btn-secondary btn-sm" style="color: var(--expense-color); margin-left: 4px;" onclick="app.deleteTransaction(&quot;' + id + '&quot;)" title="Hapus transaksi">&#128465;</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+    container.innerHTML = kepala + isi + '</tbody></table></div>';
+  }
+
+  /** Edit transaksi berdasarkan id (dipakai tombol Aksi pada tabel Pengeluaran/Pemasukan). */
+  editTransactionById_(id, type) {
+    const tx = window.financeStore.getTransactions().find(t => String(t.id) === String(id));
+    if (!tx) { this.showToast('Transaksi tidak ditemukan'); return; }
+    this.openTxModal(tx.type || type, tx);   // jalur edit yang sudah terbukti (tanggal asli dipertahankan)
+  }
+
   renderTransactionItem(tx, showDelete = false) {
     const isInc = tx.type === 'income';
     const icon = CATEGORY_ICONS[tx.category] || (isInc ? '💰' : '💸');

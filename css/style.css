@@ -1706,3 +1706,11 @@ body.cf-authed .sync-status {
 .category-breakdown .cb-row { border-bottom: 1px dashed var(--border-subtle); }
 .category-breakdown .cb-row:last-child { border-bottom: 0; }
 @media (max-width: 480px) { .category-breakdown .cb-row { padding: 10px 0; } }
+
+/* Halaman Pengeluaran & Pemasukan memakai tabel seperti Tabungan */
+.tx-table-note { font-size: 0.72rem; color: var(--text-muted); }
+#expense-list-container .invest-table td, #income-list-container .invest-table td { vertical-align: middle; }
+@media (max-width: 640px) {
+  #expense-list-container .invest-table th, #income-list-container .invest-table th { font-size: 0.7rem; }
+  #expense-list-container .invest-table td, #income-list-container .invest-table td { padding: 10px 8px; }
+}
