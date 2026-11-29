@@ -389,7 +389,11 @@ class FinApp {
   }
 
   computeDashboardMetrics() {
-    const rows = this.getDashboardTransactions();
+    // MOBILE/DASHBOARD FIX: bila Rentang Data aktif tidak memuat transaksi, pakai SELURUH data
+    // supaya Total Pemasukan/Pengeluaran & status belanja mencerminkan transaksi yang tercatat.
+    const rowsMentah = window.financeStore.getTransactions();
+    const efektif = this.filterRentangEfektif_(rowsMentah, (t) => t.date);
+    const rows = efektif.rows;
     let income = 0;
     let expense = 0;
 
@@ -2112,8 +2116,10 @@ class FinApp {
     const s = window.financeStore.getSettings();
     const dailyInput = document.getElementById('setting-daily-budget');
     const monthlyInput = document.getElementById('setting-monthly-budget');
-    if (dailyInput) dailyInput.value = s.dailyBudget || 200000;
-    if (monthlyInput) monthlyInput.value = s.monthlyBudget || 5000000;
+    // FIX batas belanja: nilai 0 adalah nilai SAH (profil baru). Sebelumnya fallback "|| 200000"
+    // membuat batas Rp 0 tampak Rp 200.000 dan berisiko menimpa anggaran pengguna saat disimpan.
+    if (dailyInput) dailyInput.value = (s.dailyBudget === undefined || s.dailyBudget === null) ? 0 : Number(s.dailyBudget);
+    if (monthlyInput) monthlyInput.value = (s.monthlyBudget === undefined || s.monthlyBudget === null) ? 0 : Number(s.monthlyBudget);
   }
 
   saveBudgetSettings() {
