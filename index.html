@@ -12,7 +12,7 @@
   <title>CashFlow - Catat Keuangan &amp; Tabungan</title>
   
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=20261130q">
+  <link rel="stylesheet" href="css/style.css?v=20261130r">
   <link rel="stylesheet" href="css/login.css?v=20261128c">
 </head>
 <body>
@@ -403,46 +403,12 @@
         <!-- Histori Pengeluaran (data nyata, mengikuti Rentang Data aktif) -->
         <div class="card" style="margin-bottom: 16px;">
           <div class="card-header">
-            <div class="card-title">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><polyline points="7 14 11 10 14 13 19 7"/></svg>
-              <span>Histori Pengeluaran</span>
-            </div>
           </div>
           <canvas id="expense-history-chart" style="width: 100%; height: 200px;"></canvas>
           <p id="expense-history-empty" class="empty" hidden>Belum ada pengeluaran pada rentang ini.</p>
         </div>
 
         <!-- Filter & Search Controls -->
-        <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
-          <div class="filter-pills">
-            <button class="pill-btn active" onclick="app.setExpenseFilter('today', this)">Hari Ini</button>
-            <button class="pill-btn" onclick="app.setExpenseFilter('yesterday', this)">Kemarin</button>
-            <button class="pill-btn" onclick="app.setExpenseFilter('week', this)">7 Hari</button>
-            <button class="pill-btn" onclick="app.setExpenseFilter('month', this)">Bulan Ini</button>
-            <button class="pill-btn" onclick="app.setExpenseFilter('all', this)">Semua Transaksi</button>
-          </div>
-
-          <div style="display: flex; gap: 10px;">
-            <input type="text" id="expense-search-input" class="form-control" placeholder="Cari pengeluaran (misal: kopi, bensin, supermarket)..." oninput="app.searchExpenses(this.value)">
-            <select id="expense-category-filter" class="form-control" style="width: 180px; flex-shrink: 0;" onchange="app.filterExpenseCategory(this.value)">
-              <option value="all">Semua Kategori</option>
-              <option value="Makanan & Minuman">Makanan & Minuman</option>
-              <option value="Transportasi & Bensin">Transportasi & Bensin</option>
-              <option value="Kebutuhan Harian & Dapur">Kebutuhan Harian & Dapur</option>
-              <option value="Tagihan, Listrik & WiFi">Tagihan, Listrik & WiFi</option>
-              <option value="Belanja Pribadi & Fashion">Belanja Pribadi</option>
-              <option value="Hiburan, Hobi & Liburan">Hiburan & Liburan</option>
-              <option value="Kesehatan & Medis">Kesehatan & Medis</option>
-              <option value="Pendidikan & Kursus">Pendidikan & Kursus</option>
-              <option value="Keluarga, Anak & Orang Tua">Keluarga & Anak</option>
-              <option value="Sedekah, Zakat & Sosial">Sedekah & Sosial</option>
-              <option value="Cicilan & Finansial">Cicilan & Finansial</option>
-              <option value="Lain-lain">Lain-lain</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Expense Transactions List -->
         <div class="card">
           <div id="expense-list-container" class="tx-list"></div>
         </div>
@@ -908,13 +874,13 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/api.js?v=20261130q"></script>
-  <script src="js/store.js?v=20261130q"></script>
+  <script src="js/api.js?v=20261130r"></script>
+  <script src="js/store.js?v=20261130r"></script>
   <script src="js/charts.js?v=20261128c"></script>
-  <script src="js/auth.js?v=20261130q"></script>
-  <script src="js/date-range.js?v=20261130q"></script>
-  <script src="js/export-xlsx.js?v=20261130q"></script>
-  <script src="js/app.js?v=20261130q"></script>
+  <script src="js/auth.js?v=20261130r"></script>
+  <script src="js/date-range.js?v=20261130r"></script>
+  <script src="js/export-xlsx.js?v=20261130r"></script>
+  <script src="js/app.js?v=20261130r"></script>
 
   <!-- SERVICE WORKER (PWA installable) -->
   <script>
