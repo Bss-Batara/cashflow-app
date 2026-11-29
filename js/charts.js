@@ -94,8 +94,8 @@ class FinCharts {
         const incY = padding.top + chartH - incH;
 
         const incGrad = ctx.createLinearGradient(0, incY, 0, padding.top + chartH);
-        incGrad.addColorStop(0, '#10b981');
-        incGrad.addColorStop(1, '#059669');
+        incGrad.addColorStop(0, options.incomeColorTop || '#10b981');
+        incGrad.addColorStop(1, options.incomeColorBottom || '#059669');
         ctx.fillStyle = incGrad;
         this.drawRoundedRect(ctx, incX, incY, barWidth, incH, 4);
 
