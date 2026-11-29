@@ -58,13 +58,18 @@ class FinanceStore {
 
   async syncFromApi() {
     const [response, categoryResponse] = await Promise.all([
-      window.CashflowApi.get('listTransactions'),
+      window.CashflowApi.get('listTransactions', { includeVoided: true }),
       window.CashflowApi.get('listCategories')
     ]);
     const categoryNames = new Map();
     categoryResponse.items.forEach(category => {
       categoryNames.set(category.categoryId, category.displayName || category.name);
     });
+    // AUDIT: catat BUKTI HAPUS dari server (baris voided) lalu saring, supaya salinan lokal
+    // di perangkat ini tidak muncul kembali setelah sinkronisasi.
+    response.items.forEach(row => { if (row && String(row.status || '') === 'voided') this.recordVoided_(row); });
+    response.items = response.items.filter(row => !row || String(row.status || '') !== 'voided');
+
     const transactions = response.items.map(tx => ({
       id: tx.transactionId,
       // BATCH 17 P0: clientRef WAJIB dipetakan dari server. Tanpa ini, merge tidak dapat
@@ -88,6 +93,37 @@ class FinanceStore {
   }
 
   // --- Antrean sinkronisasi (offline-first) ---
+  /* ===== TOMBSTONE (bukti hapus) — audit integritas =====
+     Menyimpan id/clientRef transaksi & tabungan yang SUDAH terbukti dihapus (void dari server
+     atau aksi hapus pengguna). Hanya bukti hapus yang mengisi daftar ini, sehingga data yang
+     belum tersinkron TIDAK pernah dibuang — tidak ada data hilang, tidak ada muncul kembali. */
+  getVoidedList_() {
+    try { return JSON.parse(localStorage.getItem('cf.voided.v1') || '[]'); } catch (error) { return []; }
+  }
+
+  getVoidedSet_() {
+    const set = new Set();
+    this.getVoidedList_().forEach(item => {
+      const id = String((item && item.id) || '');
+      const ref = String((item && item.clientRef) || '');
+      if (id) set.add(id);
+      if (ref) set.add(ref);
+    });
+    return set;
+  }
+
+  recordVoided_(row) {
+    if (!row) return;
+    const id = String(row.id || row.transactionId || row.investmentId || '');
+    const ref = String(row.clientRef || '');
+    if (!id && !ref) return;
+    const daftar = this.getVoidedList_();
+    const ada = daftar.some(item => (id && String(item.id || '') === id) || (ref && String(item.clientRef || '') === ref));
+    if (ada) return;
+    daftar.push({ id: id, clientRef: ref, at: new Date().toISOString() });
+    try { localStorage.setItem('cf.voided.v1', JSON.stringify(daftar.slice(-500))); } catch (error) { /* penuh */ }
+  }
+
   getSyncQueue() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.SYNC_QUEUE) || '[]');
@@ -215,6 +251,9 @@ class FinanceStore {
       // tidak hilang saat menarik data. Pengiriman ulang otomatis SENGAJA tidak dilakukan di
       // sini: id lokal tidak sama dengan id server sehingga pengantrean ulang berisiko
       // menghasilkan DUPLIKAT. Pengguna tetap dapat mengirim lewat "Muat Ulang dari Server".
+      // AUDIT: buang HANYA bila ada bukti hapus (tombstone). Tanpa bukti -> dipertahankan.
+      const buktiHapus = this.getVoidedSet_();
+      if (buktiHapus.has(id) || (ref && buktiHapus.has(ref))) return;
       out.push({ ...row, pending: true });
     });
     return out;
@@ -253,6 +292,9 @@ class FinanceStore {
       if (!queuedInv.has(id) && serverRows.some(r => sigInv(r) === sigInv(row))) return;
       if (queuedInv.has(id)) { out.push({ ...row, pending: true }); return; }
       // Idem: dipertahankan tanpa pengantrean ulang otomatis (menghindari duplikat).
+      // AUDIT: buang HANYA bila ada bukti hapus (tombstone). Tanpa bukti -> dipertahankan.
+      const buktiHapus = this.getVoidedSet_();
+      if (buktiHapus.has(id) || (ref && buktiHapus.has(ref))) return;
       out.push({ ...row, pending: true });
     });
     return out;
@@ -350,7 +392,20 @@ class FinanceStore {
     }
   }
 
+  /** AUDIT: pastikan setiap baris sah (tanggal/tipe/judul/nominal) sejak disimpan. */
+  normalkanBarisTx_(row) {
+    const sah = (nilai) => /^\d{4}-\d{2}-\d{2}$/.test(String(nilai || '').slice(0, 10));
+    const tanggal = String((row && row.date) || '').slice(0, 10);
+    return Object.assign({}, row, {
+      date: sah(tanggal) ? tanggal : new Date().toISOString().slice(0, 10),
+      type: (row && (row.type === 'income' || row.type === 'expense')) ? row.type : 'expense',
+      title: String((row && row.title) || '').trim() || 'Tanpa Judul',
+      amount: Number.isFinite(Number(row && row.amount)) && Number(row.amount) >= 0 ? Number(row.amount) : 0
+    });
+  }
+
   saveTransactions(transactions) {
+    transactions = (transactions || []).map(row => this.normalkanBarisTx_(row));
     // P0 (Batch 16): tulis lalu VERIFIKASI. Bila penyimpanan gagal (mis. kuota penuh),
     // kegagalan dilaporkan (bukan diam-diam) supaya UI tidak mengklaim sukses palsu.
     const payload = JSON.stringify(transactions || []);
@@ -698,11 +753,28 @@ class FinanceStore {
     const transactions = parsed.transactions || [];
     const investments = parsed.investments || [];
 
+    // AUDIT: backup lama bisa memuat tanggal kosong/format lain. Normalisasi dulu supaya
+    // berkas backup TIDAK pernah menjadi tidak dapat dipulihkan.
+    let normalizedCount = 0;
+    const tanggalSah = (nilai) => /^\d{4}-\d{2}-\d{2}$/.test(String(nilai || '').slice(0, 10));
+    (parsed.transactions || []).forEach(tx => {
+      if (!tx || typeof tx !== 'object') return;
+      if (!tanggalSah(tx.date)) {
+        const alt = String(tx.createdAt || tx.updatedAt || '').slice(0, 10);
+        tx.date = tanggalSah(alt) ? alt : new Date().toISOString().slice(0, 10);
+        normalizedCount += 1;
+      }
+    });
+    (parsed.investments || []).forEach(inv => {
+      if (!inv || typeof inv !== 'object') return;
+      if (!Number.isFinite(Number(inv.buyPrice)) && Number.isFinite(Number(inv.currentPrice))) { inv.buyPrice = Number(inv.currentPrice); normalizedCount += 1; }
+      if (typeof inv.name !== 'string' || inv.name.trim() === '') { inv.name = 'Tanpa Nama'; normalizedCount += 1; }
+    });
+
     const badTx = transactions.findIndex(tx => {
       const date = String(tx && tx.date || '');
       const amount = Number(tx && tx.amount);
       return !tx || typeof tx !== 'object' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(date.slice(0, 10)) ||
         !Number.isFinite(amount) || amount < 0 ||
         !['income', 'expense'].includes(tx.type) ||
         typeof tx.title !== 'string' || tx.title.trim() === '';
@@ -724,6 +796,7 @@ class FinanceStore {
     return {
       valid: true,
       parsed: parsed,
+      normalized: normalizedCount,
       summary: {
         transactions: transactions.length,
         investments: investments.length,

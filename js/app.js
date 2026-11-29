@@ -1638,7 +1638,7 @@ class FinApp {
       // Jumlah yang masih perlu dikirim = (jumlah di antrean) - (jumlah di server).
       const serverTxRows = [];
       if (pendingTx.length) {
-        const snapshot = await api.get('listTransactions');
+        const snapshot = await api.get('listTransactions', { includeVoided: true });
         serverTxRows.push(...(snapshot.items || []));
       }
 
@@ -2025,6 +2025,11 @@ class FinApp {
     if (!confirm('Hapus transaksi ini?')) return;
 
     const current = window.financeStore.getTransactions().find(item => item.id === id);
+    // AUDIT: catat bukti hapus supaya salinan lokal (perangkat ini maupun setelah restore)
+    // tidak muncul kembali, tanpa membuang data yang belum tersinkron.
+    if (window.financeStore && typeof window.financeStore.recordVoided_ === 'function') {
+      window.financeStore.recordVoided_(current || { id: id });
+    }
     window.financeStore.saveTransactions(
       window.financeStore.getTransactions().filter(item => item.id !== id)
     );
