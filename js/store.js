@@ -67,6 +67,10 @@ class FinanceStore {
     });
     const transactions = response.items.map(tx => ({
       id: tx.transactionId,
+      // BATCH 17 P0: clientRef WAJIB dipetakan dari server. Tanpa ini, merge tidak dapat
+      // mengenali baris lokal sebagai transaksi yang SUDAH diakui server, sehingga baris
+      // lokal dipertahankan sebagai record kedua -> satu input tampak menjadi beberapa baris.
+      clientRef: tx.clientRef || '',
       type: tx.type,
       title: tx.title,
       amount: Number(tx.amountMinor) || 0,
@@ -102,7 +106,9 @@ class FinanceStore {
     const queue = this.getSyncQueue();
     const item = {
       id: 'q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-      clientRef: 'cr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
+      // BATCH 17 P0: clientRef harus STABIL untuk satu transaksi logis (sebelumnya selalu baru
+      // di sini, sehingga percobaan ulang dianggap transaksi BARU oleh server -> baris ganda).
+      clientRef: (data && data.clientRef) || ('cr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10)),
       attempts: 0,
       kind: kind,
       op: op,
@@ -182,12 +188,17 @@ class FinanceStore {
     const queue = this.getSyncQueue();
     const queuedTx = new Set(queue.filter(q => q.kind === 'transaction').map(q => String(q.data && q.data.id)));
     const serverIds = new Set((serverRows || []).map(r => String(r.id)));
+    const serverRefs = new Set((serverRows || []).map(r => (r && r.clientRef) ? String(r.clientRef) : '').filter(Boolean));
     const local = this.readLocalTransactions_();
     const out = [];
     local.forEach(row => {
       const id = String(row && row.id);
       if (!id || id.startsWith('queue-')) return;
       if (serverIds.has(id) || pendingVoid.has(id)) return;
+      // BATCH 17: bila server SUDAH punya transaksi dengan clientRef yang sama, baris lokal ini
+      // adalah transaksi yang SAMA (sudah diakui) -> jangan dipertahankan sebagai baris kedua.
+      const ref = row && row.clientRef ? String(row.clientRef) : '';
+      if (ref && serverRefs.has(ref)) return;
       if (queuedTx.has(id)) { out.push({ ...row, pending: true }); return; }
       // Baris ini belum ada di server dan tidak ada di antrean. Baris DIPERTAHANKAN agar
       // tidak hilang saat menarik data. Pengiriman ulang otomatis SENGAJA tidak dilakukan di
@@ -212,6 +223,7 @@ class FinanceStore {
     const queue = this.getSyncQueue();
     const queuedInv = new Set(queue.filter(q => q.kind === 'investment').map(q => String(q.data && q.data.id)));
     const serverIds = new Set((serverRows || []).map(r => String(r.id)));
+    const serverRefs = new Set((serverRows || []).map(r => (r && r.clientRef) ? String(r.clientRef) : '').filter(Boolean));
     let local = [];
     try {
       const rawValue = localStorage.getItem(STORAGE_KEYS.INVESTMENTS);
@@ -223,6 +235,8 @@ class FinanceStore {
       const id = String(row && row.id);
       if (!id || id.startsWith('queue-')) return;
       if (serverIds.has(id) || pendingVoid.has(id)) return;
+      const ref = row && row.clientRef ? String(row.clientRef) : '';
+      if (ref && serverRefs.has(ref)) return;
       if (queuedInv.has(id)) { out.push({ ...row, pending: true }); return; }
       // Idem: dipertahankan tanpa pengantrean ulang otomatis (menghindari duplikat).
       out.push({ ...row, pending: true });
@@ -844,6 +858,7 @@ window.financeStore = new FinanceStore();
         const category = name.startsWith('Tabungan ') ? name.substring(9) : (item.categoryId || 'Lainnya');
         return {
           id: item.investmentId,
+          clientRef: (item && item.clientRef) ? String(item.clientRef) : '',
           name: name,
           code: item.code,
           category: category,

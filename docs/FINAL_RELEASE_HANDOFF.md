@@ -778,3 +778,61 @@ diuji; bukti dari mock deterministik dan aplikasi yang sama di lingkungan lokal.
 modal, Android spacing, desktop regression, E2E smoke/edit, diff terkendali, deployment terverifikasi).
 Satu-satunya yang belum dapat dibuktikan tanpa perangkat fisik: perilaku keyboard virtual Android
 nyata dan sinkronisasi pada akun produksi BOS.
+
+---
+
+# BATCH 17 - P0 DUPLIKASI TRANSAKSI (status: BELUM SELESAI - TIDAK DI-DEPLOY)
+
+Tanggal: 2026-11-29 · Baseline: commit produksi `83a0b55` (`?v=20261130j`)
+
+## AKAR MASALAH (terbukti dari kode + diagnostik runtime)
+Satu transaksi logis memiliki **TIGA identitas berbeda** dan tidak ada identitas yang dibawa
+dari lokal -> antrean -> server -> merge:
+1. baris lokal: `id = 'tx-<timestamp>'` dan **tanpa** `clientRef`;
+2. item antrean: `clientRef` **dibuat baru setiap kali `enqueueSync()` dipanggil**
+   (`store.js` -> `clientRef: 'cr-' + Date.now() + ...`), sehingga percobaan ulang/antre ulang
+   dianggap transaksi BARU oleh server (idempotensi `client_ref` di backend tidak bekerja);
+3. baris server: `transactionId` + `clientRef` — tetapi **`clientRef` DIBUANG** oleh pemetaan
+   `store.syncFromApi()` (tidak ikut dipetakan ke bentuk lokal), sehingga merge TIDAK dapat
+   mengenali baris lokal sebagai transaksi yang sudah diakui server.
+
+Akibatnya: baris lokal dipertahankan (`preservedLocalTransactions_` dari Batch 16) SEMENTARA baris
+server juga muncul -> satu input tampak menjadi beberapa record (gejala 1 input = 3 record).
+
+Diagnostik runtime (headless, mock): pemanggilan langsung `app.saveTransactionWithSync(...)`
+menghasilkan `posts: ["createTransaction"]`, `rows: 1` (server satu baris) tetapi `local: 2`
+-> membuktikan penggandaan terjadi di **pemetaan/merge**, bukan pada pengiriman.
+
+## PERBAIKAN YANG SUDAH DITULIS (belum terverifikasi end-to-end, BELUM di-deploy)
+1. `store.enqueueSync()` mempertahankan `clientRef` yang sudah ada (stabil untuk satu transaksi).
+2. `app.saveTransactionWithSync()` membuat `clientRef` SEKALI dan menyimpannya pada baris lokal.
+3. `store.syncFromApi()` memetakan `clientRef` dari server; `syncInvestmentsFromApi_` juga.
+4. `mergeTransactionsWithQueue_`/`mergeInvestmentsWithQueue_`: baris lokal yang `clientRef`-nya
+   sudah ada di server TIDAK dipertahankan lagi (server menang) -> tidak ada baris ganda.
+5. `handleSaveTransaction()` diberi penjaga pengiriman ganda (`txSubmitting`).
+6. `serverRefs` didefinisikan pada kedua helper (transaksi & tabungan).
+
+## STATUS PENGUJIAN
+- `js/store.js` **lolos `node --check`** (satu kesalahan penyisipan sempat terjadi dan sudah diperbaiki).
+- Uji duplikasi deterministik (`tools/cashflow-dup-verify.mjs`): **3/10** - BELUM LULUS.
+  Yang sudah lulus: tidak ada judul ganda, total pemasukan tepat Rp1.000.000 (bukan 3x),
+  reload tidak menggandakan. Yang belum: submit lewat simulasi form tidak menghasilkan POST
+  (harness perlu menggerakkan handler seperti UI nyata), sehingga siklus timeout/retry belum terbukti.
+
+## KEPUTUSAN RILIS
+**TIDAK DI-DEPLOY.** Release gate tidak lulus (duplikasi belum terbukti hilang). Produksi tetap pada
+`83a0b55`/`09a8d78`. Perubahan kode Batch 17 disimpan di repositori agar tidak hilang.
+
+## LANGKAH LANJUT (untuk melanjutkan tanpa mengulang)
+1. Perbaiki harness uji agar memanggil `app.handleSaveTransaction()` dengan event submit yang sah
+   (atau klik tombol simpan nyata), lalu jalankan `tools/cashflow-dup-verify.mjs` sampai 10/10.
+2. Verifikasi manual terkendali pada akun uji: satu input -> **satu** baris di server dan **satu**
+   baris di UI; ulangi untuk pengeluaran, klik ganda, timeout+retry, reload, dan pull.
+3. Setelah hijau: naikkan token cache, jalankan regresi (P0/B12-B17 + project), commit, push,
+   deploy, verifikasi produksi.
+4. Opsional (butuh izin): audit **non-destruktif** daftar kandidat duplikat lama
+   (judul + nominal + tanggal sama) untuk ditinjau BOS - tanpa menghapus/menggabungkan otomatis.
+
+## KESELAMATAN DATA
+Tidak ada data pengguna yang dihapus/diubah; tidak ada operasi destruktif; antrean, retired queue,
+dan backup tidak disentuh.

@@ -1481,8 +1481,13 @@ class FinApp {
   }
 
   async saveTransactionWithSync(tx) {
+    // BATCH 17 P0: SATU identitas untuk satu transaksi logis. clientRef dibuat sekali di sini,
+    // disimpan pada baris lokal, dan dipakai ulang oleh antrean -> server dapat mengenali
+    // kiriman ulang sebagai transaksi yang sama (idempoten) sehingga tidak ada baris ganda.
+    const clientRef = tx.clientRef || ('cr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
     const localTx = {
       id: 'tx-' + Date.now(),
+      clientRef: clientRef,
       type: tx.type,
       title: tx.title,
       amount: parseFloat(tx.amount) || 0,
@@ -1702,6 +1707,11 @@ class FinApp {
 
   handleSaveTransaction(e) {
     e.preventDefault();
+    // BATCH 17 P0: penjaga pengiriman ganda (klik cepat / Enter bersamaan) supaya satu
+    // pengiriman tidak memproses transaksi yang sama lebih dari sekali.
+    if (this.txSubmitting) { return; }
+    this.txSubmitting = true;
+    const release = () => { this.txSubmitting = false; };
     const type = document.getElementById('tx-input-type')?.value || 'expense';
     const amount = parseFloat(document.getElementById('tx-input-amount')?.value);
     const title = document.getElementById('tx-input-title')?.value.trim();
@@ -1719,6 +1729,7 @@ class FinApp {
       const editedId = this.editingTxId;
       this.closeTxModal();
       this.updateTransactionWithSync(editedId, payload).then(result => {
+        release();
         this.showToast(result && result.error
           ? 'Gagal menyimpan perubahan: ' + result.error
           : (result && result.synced === false
