@@ -283,7 +283,8 @@ class FinApp {
     this.renderIncome();
     this.renderPendingSyncIndicator();
     this.renderExpenseHistory();
-    this.renderCategoryBreakdown_('expense-history-chart', 'expense-category-breakdown', 'expense', 'Rincian Pengeluaran per Kategori');
+    this.renderCategoryBreakdown_('expense-history-chart', 'expense-category-breakdown', 'expense', 'Expense Breakdown');
+      this.renderExpenseSources_();
     this.renderPortfolio();
     this.renderSavingsHistory();
     this.renderCategoryBreakdown_('income-savings-chart', 'income-category-breakdown', 'income', 'Rincian Sumber Pemasukan');
@@ -610,6 +611,70 @@ class FinApp {
    * Memakai data transaksi nyata + filterRentangEfektif_ (bila rentang aktif kosong,
    * seluruh data dipakai supaya rincian tidak ikut kosong bersama grafik).
    */
+  /** "Expense Sources List" - daftar sumber pengeluaran dengan dropdown + ikon panah ke atas. */
+  /** Grafik batang "Kategori Pengeluaran Terbesar" untuk halaman Laporan. */
+  renderLargestExpenseBars_() {
+    const legend = document.getElementById('expense-category-legend');
+    if (!legend || !legend.parentElement) return;
+    let wadah = document.getElementById('largest-expense-bars');
+    if (!wadah) {
+      wadah = document.createElement('div');
+      wadah.id = 'largest-expense-bars';
+      wadah.className = 'category-breakdown';
+      wadah.style.marginTop = '14px';
+      legend.parentElement.appendChild(wadah);
+    }
+    const semua = window.financeStore.getTransactions().filter(t => t.type === 'expense');
+    const efektif = this.filterRentangEfektif_(semua, (t) => t.date);
+    const per = new Map();
+    efektif.rows.forEach(t => { const k = String(t.category || 'Lainnya'); per.set(k, (per.get(k) || 0) + (Number(t.amount) || 0)); });
+    const total = [...per.values()].reduce((a, b) => a + b, 0);
+    const urut = [...per.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    if (urut.length === 0) { wadah.innerHTML = ''; return; }
+    wadah.innerHTML = '<div class="text-xs text-muted" style="margin-bottom:8px;">Kategori Pengeluaran Terbesar</div>' + urut.map(function (pasangan) {
+      const nama = pasangan[0]; const nilai = pasangan[1];
+      const persen = total > 0 ? (nilai / total) * 100 : 0;
+      return '<div class="cb-row" style="padding:7px 0;"><div style="display:flex; justify-content:space-between; gap:10px;"><span class="font-medium">' + escapeHtml(nama) + '</span><span class="font-bold">' + window.formatIDR(nilai) + ' <span class="pct-muted">(' + persen.toFixed(1) + '%)</span></span></div><div style="height:8px; border-radius:999px; background: var(--bg-card-subtle); margin-top:6px; overflow:hidden;"><div style="height:100%; width:' + Math.max(2, Math.round(persen)) + '%; border-radius:999px; background: var(--expense-color);"></div></div></div>';
+    }).join('');
+  }
+
+  renderExpenseSources_() {
+    const canvas = document.getElementById('expense-history-chart');
+    if (!canvas) return;
+    let kartu = document.getElementById('expense-sources-card');
+    if (!kartu) {
+      kartu = document.createElement('div');
+      kartu.id = 'expense-sources-card';
+      kartu.className = 'card';
+      kartu.style.marginTop = '16px';
+      kartu.innerHTML = '<div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">'
+        + '<div class="card-title"><span>Expense Sources List</span></div>'
+        + '<button type="button" class="btn btn-secondary btn-sm" id="expense-sources-toggle" aria-expanded="true" title="Buka/tutup daftar">&#9650;</button>'
+        + '</div><div id="expense-sources-list" class="category-breakdown" style="margin-top: 6px;"></div>';
+      const induk = canvas.closest('.card');
+      if (induk && induk.parentElement) induk.parentElement.insertBefore(kartu, induk.nextSibling);
+      else (document.querySelector('.main-content') || document.body).appendChild(kartu);
+      const tombol = document.getElementById('expense-sources-toggle');
+      tombol.addEventListener('click', function () {
+        const daftar = document.getElementById('expense-sources-list');
+        const terbuka = daftar.style.display !== 'none';
+        daftar.style.display = terbuka ? 'none' : '';
+        tombol.innerHTML = terbuka ? '&#9660;' : '&#9650;';
+        tombol.setAttribute('aria-expanded', terbuka ? 'false' : 'true');
+      });
+    }
+    const daftar = document.getElementById('expense-sources-list');
+    if (!daftar) return;
+    const semua = window.financeStore.getTransactions().filter(t => t.type === 'expense');
+    const efektif = this.filterRentangEfektif_(semua, (t) => t.date);
+    const per = new Map();
+    efektif.rows.forEach(t => { const k = String(t.category || 'Lainnya'); per.set(k, (per.get(k) || 0) + (Number(t.amount) || 0)); });
+    const total = [...per.values()].reduce((a, b) => a + b, 0);
+    const urut = [...per.entries()].sort((a, b) => b[1] - a[1]);
+    daftar.innerHTML = urut.length === 0 ? '<div class="text-sm text-muted" style="padding:8px 0;">Belum ada pengeluaran tercatat.</div>'
+      : urut.map(([nama, nilai]) => '<div class="cb-row" style="padding:8px 0;"><div style="display:flex; justify-content:space-between; gap:10px;"><span class="font-medium">' + escapeHtml(nama) + '</span><span class="font-bold">' + window.formatIDR(nilai) + ' <span class="pct-muted">(' + (total > 0 ? ((nilai / total) * 100).toFixed(1) : '0.0') + '%)</span></span></div></div>').join('');
+  }
+
   renderCategoryBreakdown_(canvasId, containerId, type, jenisLabel) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
@@ -966,8 +1031,8 @@ class FinApp {
                 <div class="text-xs text-muted">${savingDate || '-'}</div>
               </td>
               <td style="text-align: right;">
-                <button class="btn btn-secondary btn-sm" onclick="app.quickEditPrice('${escapeHtml(inv.id)}', ${Number(inv.currentPrice) || 0})" title="Update nominal tabungan">✏️</button>
-                <button class="btn btn-secondary btn-sm" style="color: var(--expense-color); margin-left: 4px;" onclick="app.deleteInvestment('${escapeHtml(inv.id)}')" title="Hapus tabungan">🗑️</button>
+                <button class="btn btn-secondary btn-sm" style="min-height: 34px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" onclick="app.quickEditPrice('${escapeHtml(inv.id)}', ${Number(inv.currentPrice) || 0})" title="Edit nominal tabungan">&#9998; Edit</button>
+                <button class="btn btn-secondary btn-sm" style="min-height: 34px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--expense-color); margin-left: 6px;" onclick="app.deleteInvestment('${escapeHtml(inv.id)}')" title="Hapus tabungan">&#128465; Hapus</button>
               </td>
             </tr>
           `;
@@ -1044,6 +1109,7 @@ class FinApp {
     if (aEl) {
       aEl.textContent = `${port.items.length} Aset (${Object.keys(port.categoryAllocation).length} Kategori)`;
     }
+    this.renderLargestExpenseBars_();
   }
 
   // --- Charts Rendering ---
@@ -1204,13 +1270,7 @@ class FinApp {
         }).join('');
 
     container.innerHTML = kepala + isi + '</tbody></table></div>';
-    if (container.getAttribute('data-histori-luar-rentang') === '1') {
-      const info = document.createElement('div');
-      info.className = 'text-xs text-muted';
-      info.style.marginTop = '8px';
-      info.textContent = 'Menampilkan seluruh transaksi karena tidak ada transaksi pada Rentang Data aktif.';
-      container.appendChild(info);
-    }
+
 
     // Satu listener (event delegation) untuk SEMUA baris: tidak ada handler inline sehingga
     // tidak ada masalah escaping dan tombol selalu berfungsi di desktop maupun HP.
@@ -2298,7 +2358,7 @@ if (document.readyState === 'loading') {
 (() => {
   const renderTransactionItem = FinApp.prototype.renderTransactionItem;
   FinApp.prototype.renderTransactionItem = function (tx, showDelete) {
-    return renderTransactionItem.call(this, tx, showDelete === undefined ? true : showDelete);
+    return renderTransactionItem.call(this, tx, showDelete === true);
   };
   if (window.app) window.app.renderDashboard();
 })();
