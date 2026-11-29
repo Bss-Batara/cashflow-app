@@ -1,5 +1,19 @@
 # CashFlow — Aplikasi Android & iPhone
 
+## Cara 0 — PALING MUDAH: unduh APK hasil build otomatis (tanpa install apa pun)
+
+Repo ini sudah memiliki workflow GitHub Actions yang **membangun APK di cloud**:
+
+1. Buka repo di GitHub → tab **Actions** → pilih **Build Android APK** → tombol **Run workflow** → **Run**.
+2. Tunggu ±3–5 menit sampai selesai (tanda centang hijau).
+3. Buka hasil run tersebut → bagian **Artifacts** → unduh **app-debug-apk** (berisi `app-debug.apk`).
+4. Kirim APK ke HP Android → pasang (izinkan "sumber tidak dikenal").
+
+> APK ini adalah **debug build** (cocok untuk pemakaian pribadi/uji). Untuk Play Store, pakai Cara 2 (build rilis dengan keystore).
+> Untuk iPhone tetap diperlukan macOS + Xcode (Cara 3) — atau pakai Cara 1 (PWA) yang sudah bisa dipasang hari ini.
+
+---
+
 Dokumen ini menjelaskan **tiga cara** memakai CashFlow sebagai aplikasi di HP.
 Pilih sesuai kebutuhan. Yang paling cepat: **Cara 1 (PWA)** — bisa dipakai hari ini juga.
 

@@ -1,0 +1,66 @@
+# Membangun APK Android otomatis di cloud (tidak perlu Android Studio di komputer Anda).
+# Cara pakai: buka tab Actions -> "Build Android APK" -> Run workflow -> tunggu -> unduh artifact "app-debug-apk".
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'capacitor.config.json'
+      - 'mobile-webpack.mjs'
+      - '.github/workflows/android-apk.yml'
+
+jobs:
+  apk:
+    name: Build APK (debug)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Siapkan JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Siapkan Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Pasang Capacitor
+        run: |
+          npm i -D @capacitor/cli
+          npm i @capacitor/core @capacitor/android
+
+      - name: Kemas berkas web (www/)
+        run: node mobile-webpack.mjs
+
+      - name: Tambahkan platform Android
+        run: npx cap add android
+
+      - name: Sinkronkan berkas web ke proyek Android
+        run: npx cap sync android
+
+      - name: Build APK debug
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Unggah APK sebagai artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

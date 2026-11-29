@@ -6,12 +6,14 @@
   "scripts": {
     "web": "node server.js",
     "cap:install": "npm i -D @capacitor/cli && npm i @capacitor/core @capacitor/android @capacitor/ios",
-    "cap:init": "npx cap init \"CashFlow\" com.bssbatara.cashflow --web-dir=.",
-    "cap:add:android": "npx cap add android",
-    "cap:add:ios": "npx cap add ios",
-    "cap:sync": "npx cap sync",
-    "android:apk": "cd android && gradlew.bat assembleDebug",
+    "cap:init": "npx cap init \"CashFlow\" com.bssbatara.cashflow --web-dir=www",
+    "cap:add:android": "npm run web:pack && npx cap add android",
+    "cap:add:ios": "npm run web:pack && npx cap add ios",
+    "cap:sync": "npm run web:pack && npx cap sync",
+    "android:apk": "npm run web:pack && cd android && gradlew.bat assembleDebug",
     "android:open": "npx cap open android",
-    "ios:open": "npx cap open ios"
-  }
+    "ios:open": "npx cap open ios",
+    "web:pack": "node mobile-webpack.mjs"
+  },
+  "type": "module"
 }

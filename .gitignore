@@ -1,1 +1,10 @@
 _backup/
+
+# Berkas hasil build mobile (dibuat otomatis)
+www/
+android/
+ios/
+node_modules/
+*.apk
+*.aab
+*.ipa
