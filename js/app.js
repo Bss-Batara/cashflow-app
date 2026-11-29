@@ -1207,7 +1207,12 @@ class FinApp {
         <div class="card-header"><div class="card-title"><span>Ringkasan Keuangan</span></div></div>
         <canvas id="reports-donut" style="width:100%; height:240px;"></canvas>
         <div style="margin-top:6px;">${legenda}</div>
-        <div style="margin-top:16px; display:flex; flex-direction:column; gap:2px;">
+      </div>
+
+      <!-- Kartu terpisah untuk indikator keuangan (struktur & urutan dipertahankan) -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header"><div class="card-title"><span>Indikator Keuangan</span></div></div>
+        <div style="display:flex; flex-direction:column; gap:2px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px dashed var(--border-subtle);">
             <span class="font-medium">Rasio Tabungan</span>
             <span class="font-bold" style="white-space:nowrap;">${rasioTabungan.toFixed(1)}%</span>
@@ -1276,9 +1281,9 @@ class FinApp {
         ctx.fillStyle = getComputedStyle(document.body).backgroundColor || '#ffffff';
         ctx.fill();
         ctx.fillStyle = '#8b8b8b';
-        ctx.font = '600 11px system-ui, sans-serif';
+        ctx.font = '600 10px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Selisih', cx, cy - 4);
+        ctx.fillText('Rp Masuk - Rp Keluar', cx, cy - 4);
         ctx.fillStyle = '#111111';
         ctx.font = '700 13px system-ui, sans-serif';
         ctx.fillText(window.formatIDR(nilaiTersimpan), cx, cy + 14);
