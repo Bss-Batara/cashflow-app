@@ -1732,3 +1732,16 @@ body.cf-authed .sync-status {
     display: inline-flex; align-items: center; gap: 4px;
   }
 }
+
+/* BATCH: kartu Total Net Worth kuning emas (hanya Beranda). Hanya latar & warna teks
+   yang disesuaikan agar tetap terbaca; tata letak, ukuran, dan isi tidak diubah. */
+#mobile-networth-card {
+  background: #f5b301;
+  color: #3b2a00;
+}
+#mobile-networth-card .metric-label,
+#mobile-networth-card .metric-value,
+#mobile-networth-card .text-muted,
+#mobile-networth-card .text-xs {
+  color: #3b2a00;
+}
