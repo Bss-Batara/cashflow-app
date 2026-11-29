@@ -1318,8 +1318,16 @@ class FinApp {
            * pernah berhasil dan sebelumnya memblokir seluruh antrean (break). Payload tetap disimpan
            * pada daftar tertunda untuk pemulihan, dan server tetap menjadi sumber kebenaran.
            */
-          const permanent = /not found|tidak ditemukan|voided transactions cannot be updated|does not refer to an active category|must match transaction type|transactionId is required|investmentId is required|version conflict|version tidak cocok/i.test(message);
-          if (permanent && typeof store.retireSyncItem === 'function') {
+          // 'not found'/'tidak ditemukan' TIDAK permanen: pada create pesan itu berasal dari kategori
+          // yang belum teresolusi dan harus dicoba ulang, bukan dibuang.
+          const permanent = /voided transactions cannot be updated|does not refer to an active category|must match transaction type|transactionId is required|investmentId is required|version conflict|version tidak cocok/i.test(message);
+          /**
+           * BATCH 17 P0: operasi CREATE tidak boleh dipensiunkan. Kegagalan create umumnya
+           * SEMENTARA (kategori belum teresolusi, jaringan, sesi belum siap). Memensiunkannya
+           * membuang transaksi pengguna tanpa pernah dikirim (antrean kosong, tanpa POST).
+           */
+          const isCreateOp = item.op === 'create';
+          if (permanent && !isCreateOp && typeof store.retireSyncItem === 'function') {
             store.retireSyncItem(item.id, message);
             console.warn('[CashFlow] Operasi tidak mungkin berhasil; dipindahkan ke daftar tertunda (tetap tersimpan):', message);
             continue;
@@ -1586,6 +1594,7 @@ class FinApp {
 
   // --- Transaction Modal & Form ---
   openTxModal(type = 'expense', txToEdit = null) {
+    this.txSubmitting = false; // BATCH 17: buka modal = mulai pengiriman baru
     this.editingTxId = txToEdit ? txToEdit.id : null;
     this.setTxModalType(type);
 
@@ -1632,6 +1641,8 @@ class FinApp {
   }
 
   closeTxModal() {
+    // BATCH 17: JANGAN melepas penjaga di sini - penutupan modal terjadi saat penyimpanan
+    // masih berjalan (klik cepat), sehingga penjaga akan bocor dan menghasilkan baris ganda.
     this.editingTxId = null;
     document.getElementById('tx-modal').classList.remove('active');
     document.getElementById('tx-form').reset();
@@ -1711,6 +1722,9 @@ class FinApp {
     // pengiriman tidak memproses transaksi yang sama lebih dari sekali.
     if (this.txSubmitting) { return; }
     this.txSubmitting = true;
+    // Pengaman: penjaga TIDAK BOLEH macet. Bila promise tidak selesai (kasus langka),
+    // penjaga dilepas otomatis setelah 8 detik agar pengguna tidak terkunci.
+    setTimeout(() => { this.txSubmitting = false; }, 8000);
     const release = () => { this.txSubmitting = false; };
     const type = document.getElementById('tx-input-type')?.value || 'expense';
     const amount = parseFloat(document.getElementById('tx-input-amount')?.value);
@@ -1729,13 +1743,14 @@ class FinApp {
       const editedId = this.editingTxId;
       this.closeTxModal();
       this.updateTransactionWithSync(editedId, payload).then(result => {
+        release(); // BATCH 17: penjaga dilepas pada jalur SUKSES
         release();
         this.showToast(result && result.error
           ? 'Gagal menyimpan perubahan: ' + result.error
           : (result && result.synced === false
             ? 'Perubahan tersimpan lokal, menunggu sinkron'
             : 'Perubahan berhasil disimpan'));
-      });
+      }).catch((error) => { release(); console.warn("[CashFlow] gagal menyimpan transaksi:", error && error.message); });
       return;
     }
 
@@ -1744,10 +1759,11 @@ class FinApp {
       : 'Rp Masuk berhasil ditambahkan!';
 
     this.saveTransactionWithSync(payload).then(result => {
+      release(); // BATCH 17: penjaga dilepas pada jalur SUKSES
       this.showToast(result && result.synced === false
         ? successMessage + ' (lokal, belum sinkron)'
         : successMessage);
-    });
+    }).catch((error) => { release(); console.warn("[CashFlow] gagal menyimpan transaksi:", error && error.message); });
 
     this.closeTxModal();
   }
