@@ -1737,11 +1737,28 @@ body.cf-authed .sync-status {
    yang disesuaikan agar tetap terbaca; tata letak, ukuran, dan isi tidak diubah. */
 #mobile-networth-card {
   background: #f5b301;
-  color: #3b2a00;
+  color: #ffffff;
 }
 #mobile-networth-card .metric-label,
 #mobile-networth-card .metric-value,
 #mobile-networth-card .text-muted,
 #mobile-networth-card .text-xs {
-  color: #3b2a00;
+  color: #ffffff;
+}
+
+/* BATCH: penekanan kartu Total Kekayaan Bersih (hanya Beranda).
+   Label & nominal dibuat BOLD dan teks PUTIH; rincian Cash/Investment tetap normal. */
+#mobile-networth-card .metric-label,
+#mobile-networth-card .metric-value {
+  font-weight: 700;
+  color: #ffffff;
+}
+#mobile-networth-card .metric-sub,
+#mobile-networth-card .networth-detail,
+#mobile-networth-card .networth-detail span,
+#mobile-networth-card [data-networth-detail],
+#mobile-networth-card .text-xs,
+#mobile-networth-card .text-muted {
+  font-weight: 400;
+  color: #ffffff;
 }

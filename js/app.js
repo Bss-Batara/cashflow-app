@@ -487,7 +487,7 @@ class FinApp {
     }
     if (savingsRateEl) {
       // Revisi BOS: kartu Arus Kas Bersih memakai teks tetap.
-      if (savingsRateEl) savingsRateEl.textContent = 'Besar Pasak Daripada Tiang';
+      if (savingsRateEl) savingsRateEl.textContent = 'Jangan Besar Pasak Daripada Tiang';
     }
     if (portValEl) portValEl.textContent = window.formatIDR(port.totalCurrentValue);
     if (portGainEl) {
