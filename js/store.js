@@ -199,6 +199,17 @@ class FinanceStore {
       // adalah transaksi yang SAMA (sudah diakui) -> jangan dipertahankan sebagai baris kedua.
       const ref = row && row.clientRef ? String(row.clientRef) : '';
       if (ref && serverRefs.has(ref)) return;
+      /**
+       * FALLBACK P0: jangan bergantung pada server mengembalikan clientRef. Bila deployment
+       * Apps Script belum mengembalikan field itu, baris lokal akan dipertahankan di samping
+       * baris server -> SATU input tampak menjadi DUA record. Karena itu, baris lokal juga
+       * dianggap sudah diakui bila server memiliki record dengan tanda tangan identik
+       * (judul + tipe + nominal + tanggal). Hanya berlaku bila baris ini TIDAK menunggu kirim,
+       * sehingga data yang benar-benar belum terkirim tetap aman (tidak hilang).
+       */
+      const tandaTangan = (r) => [String(r.title || '').trim().toLowerCase(), String(r.type || ''), Math.round(Number(r.amount ?? r.amountMinor) || 0), String(r.date || r.transactionDate || '').slice(0, 10)].join('|');
+      const sig = tandaTangan(row);
+      if (!queuedTx.has(id) && serverRows.some(r => tandaTangan(r) === sig)) return;
       if (queuedTx.has(id)) { out.push({ ...row, pending: true }); return; }
       // Baris ini belum ada di server dan tidak ada di antrean. Baris DIPERTAHANKAN agar
       // tidak hilang saat menarik data. Pengiriman ulang otomatis SENGAJA tidak dilakukan di
@@ -237,6 +248,9 @@ class FinanceStore {
       if (serverIds.has(id) || pendingVoid.has(id)) return;
       const ref = row && row.clientRef ? String(row.clientRef) : '';
       if (ref && serverRefs.has(ref)) return;
+      // FALLBACK P0 (tabungan): cocokkan tanda tangan bila server tidak mengembalikan clientRef.
+      const sigInv = (r) => [String(r.name || '').trim().toLowerCase(), String(r.category || ''), Math.round(Number(r.buyPrice ?? r.buyPriceMinor) || 0), String(r.dateBought || '').slice(0, 10)].join('|');
+      if (!queuedInv.has(id) && serverRows.some(r => sigInv(r) === sigInv(row))) return;
       if (queuedInv.has(id)) { out.push({ ...row, pending: true }); return; }
       // Idem: dipertahankan tanpa pengantrean ulang otomatis (menghindari duplikat).
       out.push({ ...row, pending: true });

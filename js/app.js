@@ -528,6 +528,27 @@ class FinApp {
 
   // --- Expenses View ---
   /** Rentang Data aktif (js/date-range.js) — dipakai memfilter tampilan. */
+  /**
+   * P0: saring berdasarkan Rentang Data aktif, TETAPI jangan biarkan pengguna melihat
+   * grafik/daftar kosong padahal datanya ada (mis. transaksi bertanggal jauh di luar
+   * rentang). Bila rentang tidak memuat satu pun baris, seluruh baris dipakai dan
+   * penanda "di luar rentang" ditampilkan supaya pengguna tahu apa yang sedang dilihat.
+   */
+  filterRentangEfektif_(rows, ambilTanggal) {
+    const range = globalThis.cashflowDateRange;
+    const semua = Array.isArray(rows) ? rows : [];
+    if (!range || typeof range.matches !== 'function') return { rows: semua, widened: false };
+    const dalamRentang = semua.filter(r => range.matches(String(ambilTanggal(r) || '').slice(0, 10)));
+    if (dalamRentang.length) return { rows: dalamRentang, widened: false };
+    const widened = semua.length > 0;
+    this.tandaiDiLuarRentang_(widened);
+    return { rows: semua, widened };
+  }
+
+  /** Tampilkan/sembunyikan penanda bahwa data yang tampil berada di luar Rentang Data aktif. */
+  tandaiDiLuarRentang_(aktif) {
+    document.querySelectorAll('[data-range-notice]').forEach(node => { node.hidden = !aktif; });
+  }
   inActiveRange_(date) {
     const range = globalThis.cashflowDateRange;
     if (!range || typeof range.matches !== 'function') return true;
@@ -587,13 +608,23 @@ class FinApp {
     const rows = window.financeStore.getTransactions()
       .filter(t => t.type === 'expense')
       .map(t => ({ date: String(t.date || '').slice(0, 10), amount: Number(t.amount) || 0 }))
-      .filter(row => row.date && (!range || typeof range.matches !== 'function' || range.matches(row.date)));
+      // P0: bila tidak ada baris dalam rentang aktif, pakai seluruh data + penanda.
+    .filter(row => row.date && (!range || typeof range.matches !== 'function' || range.matches(row.date)));
 
     const perDate = new Map();
     rows.forEach(row => perDate.set(row.date, (perDate.get(row.date) || 0) + row.amount));
     const dates = [...perDate.keys()].sort();
     const series = dates.map(date => ({ label: date.slice(5), income: 0, expense: perDate.get(date) }));
 
+    // P0: bila rentang aktif tidak memuat data, PAKAI SELURUH data pengeluaran supaya grafik
+    // tetap tampil (pengguna tidak melihat grafik kosong padahal transaksinya ada).
+    if (series.length === 0) {
+      const semuaExp = window.financeStore.getTransactions().filter(t => t.type === 'expense');
+      const perTglSemua = new Map();
+      semuaExp.forEach(t => { const d = String(t.date || '').slice(0, 10); if (d) perTglSemua.set(d, (perTglSemua.get(d) || 0) + (Number(t.amount) || 0)); });
+      [...perTglSemua.keys()].sort().forEach(d => series.push({ label: d.slice(5), income: 0, expense: perTglSemua.get(d) }));
+      if (series.length) this.tandaiDiLuarRentang_(true);
+    }
     if (series.length === 0) {
       if (empty) empty.hidden = false;
       canvas.style.display = 'none';
@@ -604,6 +635,18 @@ class FinApp {
     if (empty) empty.hidden = true;
     canvas.style.display = '';
     if (window.FinCharts) setTimeout(() => window.FinCharts.renderCashFlowChart('expense-history-chart', series), 30);
+
+    // P0 LEBAR_RENTANG_FALLBACK: jangan tampilkan grafik kosong bila data ada di luar rentang aktif.
+    if (series.length === 0) {
+      const semua = (window.financeStore.getTransactions().filter(t => t.type === 'expense')) || [];
+      if (semua.length) {
+        const perTgl = new Map();
+        semua.forEach(r => { const d = String(r.date || r.dateBought || '').slice(0, 10); if (d) perTgl.set(d, (perTgl.get(d) || 0) + (Number(r.amount ?? r.currentPrice ?? r.buyPrice) || 0)); });
+        const tgl = [...perTgl.keys()].sort();
+        tgl.forEach(d => series.push({ label: d.slice(5), income: 0, expense: perTgl.get(d) }));
+        this.tandaiDiLuarRentang_(true);
+      }
+    }
   }
 
   /**
@@ -758,6 +801,13 @@ class FinApp {
       .map(inv => ({ date: String(inv.dateBought || '').slice(0, 10), value: this.savingValue_(inv) }))
       .filter(row => row.date && (!range || typeof range.matches !== 'function' || range.matches(row.date)));
 
+    // P0: bila tidak ada tabungan dalam rentang aktif, pakai seluruh tabungan (grafik tetap tampil).
+    if (rows.length === 0) {
+      const semuaInv = (store && typeof store.getInvestments === 'function' ? store.getInvestments() : []) || [];
+      const ulang = semuaInv.map(inv => ({ date: String(inv.dateBought || '').slice(0, 10), value: this.savingValue_(inv) })).filter(r => r.date);
+      if (ulang.length) { rows.push(...ulang); this.tandaiDiLuarRentang_(true); }
+    }
+
     const perDate = new Map();
     rows.forEach(row => perDate.set(row.date, (perDate.get(row.date) || 0) + row.value));
     const dates = [...perDate.keys()].sort();
@@ -781,6 +831,18 @@ class FinApp {
         setTimeout(() => window.FinCharts.renderCashFlowChart(entry.canvasId, series), 30);
       }
     });
+
+    // P0 LEBAR_RENTANG_FALLBACK: jangan tampilkan grafik kosong bila data ada di luar rentang aktif.
+    if (series.length === 0) {
+      const semua = (window.financeStore.getInvestments()) || [];
+      if (semua.length) {
+        const perTgl = new Map();
+        semua.forEach(r => { const d = String(r.date || r.dateBought || '').slice(0, 10); if (d) perTgl.set(d, (perTgl.get(d) || 0) + (Number(r.amount ?? r.currentPrice ?? r.buyPrice) || 0)); });
+        const tgl = [...perTgl.keys()].sort();
+        tgl.forEach(d => series.push({ label: d.slice(5), income: 0, expense: perTgl.get(d) }));
+        this.tandaiDiLuarRentang_(true);
+      }
+    }
   }
 
   renderPortfolio() {
