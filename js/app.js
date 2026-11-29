@@ -775,11 +775,11 @@ class FinApp {
 
     const container = document.getElementById('expense-list-container');
     if (container) {
-      if (filtered.length === 0) {
-        container.innerHTML = '<div class="text-sm text-muted" style="text-align: center; padding: 30px;">Tidak ada pengeluaran pada filter ini.</div>';
-      } else {
-        this.renderTxTable_('expense-list-container', filtered, 'expense');
-      }
+      // FIX FINAL: tabel histori SELALU dirender (tidak bergantung filter/rentang), sehingga
+      // setiap transaksi tampil dan tombol Edit/Hapus tersedia di tiap baris (pola Tabungan).
+      const efektifExp = this.filterRentangEfektif_(allTx, (t) => t.date);
+      container.setAttribute('data-histori-luar-rentang', efektifExp.widened ? '1' : '0');
+      this.renderTxTable_('expense-list-container', efektifExp.rows, 'expense');
     }
   }
 
@@ -821,11 +821,11 @@ class FinApp {
       .filter(t => this.inActiveRange_(t.date));
     const container = document.getElementById('income-list-container');
     if (container) {
-      if (incomeTx.length === 0) {
-        this.renderTxTable_('income-list-container', [], 'income');
-      } else {
-        this.renderTxTable_('income-list-container', incomeTx, 'income');
-      }
+      // FIX FINAL: satu jalur — tabel histori selalu dirender + fallback rentang (pola Tabungan).
+      // Sumber: SELURUH pemasukan (fallback rentang menangani penyaringan) — sama seperti Pengeluaran.
+      const efektifInc = this.filterRentangEfektif_(window.financeStore.getTransactions().filter(t => t.type === 'income'), (t) => t.date);
+      container.setAttribute('data-histori-luar-rentang', efektifInc.widened ? '1' : '0');
+      this.renderTxTable_('income-list-container', efektifInc.rows, 'income');
     }
   }
 
@@ -1174,30 +1174,53 @@ class FinApp {
   renderTxTable_(containerId, rows, type) {
     const container = document.getElementById(containerId);
     if (!container) return;
-    if (!rows || rows.length === 0) {
-      container.innerHTML = '<div class="table-scroll"><table class="invest-table"><tbody><tr><td colspan="4" style="text-align:center; color: var(--text-muted); padding: 26px;">Belum ada transaksi pada rentang ini.</td></tr></tbody></table></div>';
-      return;
-    }
-    const kepala = '<div class="table-scroll"><table class="invest-table"><thead><tr>' +
-      '<th>Judul</th><th>Kategori</th><th>Nominal &amp; Tanggal</th><th style="text-align: right;">Aksi</th>' +
-      '</tr></thead><tbody>';
-    const isi = rows.map(tx => {
-      const id = escapeHtml(String(tx.id));
-      const warna = tx.type === 'income' ? 'var(--income-color)' : 'var(--expense-color)';
-      const tanda = tx.type === 'income' ? '+' : '-';
-      return '<tr>' +
-        '<td><div class="font-bold">' + escapeHtml(tx.title || '-') + '</div>' +
-          (tx.note ? '<div class="text-xs text-muted">' + escapeHtml(tx.note) + '</div>' : '') + '</td>' +
-        '<td><span class="badge" style="background: var(--bg-card-subtle); color: var(--text-secondary);">' + escapeHtml(tx.category || '-') + '</span></td>' +
-        '<td><div class="font-bold" style="color: ' + warna + ';">' + tanda + ' ' + window.formatIDR(tx.amount) + '</div>' +
-          '<div class="text-xs text-muted">' + escapeHtml(String(tx.date || '').slice(0, 10)) + '</div></td>' +
-        '<td style="text-align: right; white-space: nowrap;">' +
-          '<button class="btn btn-secondary btn-sm" onclick="app.editTransactionById_(&quot;' + id + '&quot;, &quot;' + type + '&quot;)" title="Edit transaksi">&#9998;</button>' +
-          '<button class="btn btn-secondary btn-sm" style="color: var(--expense-color); margin-left: 4px;" onclick="app.deleteTransaction(&quot;' + id + '&quot;)" title="Hapus transaksi">&#128465;</button>' +
-        '</td>' +
-      '</tr>';
-    }).join('');
+
+    const kepala = '<div class="table-scroll"><table class="invest-table"><thead><tr>'
+      + '<th>Judul</th><th>Kategori</th><th>Nominal &amp; Tanggal</th><th style="text-align: right;">Aksi</th>'
+      + '</tr></thead><tbody>';
+
+    const daftar = Array.isArray(rows) ? rows : [];
+    const isi = daftar.length === 0
+      ? '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 26px;">Belum ada transaksi tercatat.</td></tr>'
+      : daftar.map(tx => {
+          const id = String(tx.id || '');
+          const warna = tx.type === 'income' ? 'var(--income-color)' : 'var(--expense-color)';
+          const tanda = tx.type === 'income' ? '+' : '-';
+          const tanggal = String(tx.date || '').slice(0, 10);
+          return '<tr>'
+            + '<td><div class="font-bold">' + escapeHtml(tx.title || '-') + '</div>'
+            + (tx.note ? '<div class="text-xs text-muted">' + escapeHtml(tx.note) + '</div>' : '') + '</td>'
+            + '<td><span class="badge" style="background: var(--bg-card-subtle); color: var(--text-secondary);">' + escapeHtml(tx.category || '-') + '</span></td>'
+            + '<td><div class="font-bold" style="color: ' + warna + ';">' + tanda + ' ' + window.formatIDR(tx.amount) + '</div>'
+            + '<div class="text-xs text-muted">' + escapeHtml(tanggal) + '</div></td>'
+            + '<td style="text-align: right; white-space: nowrap;">'
+            + '<button type="button" class="btn btn-secondary btn-sm" data-tx-action="edit" data-tx-id="' + escapeHtml(id) + '" data-tx-type="' + type + '" title="Edit transaksi">&#9998; Edit</button>'
+            + '<button type="button" class="btn btn-secondary btn-sm" style="color: var(--expense-color); margin-left: 6px;" data-tx-action="delete" data-tx-id="' + escapeHtml(id) + '" title="Hapus transaksi">&#128465; Hapus</button>'
+            + '</td></tr>';
+        }).join('');
+
     container.innerHTML = kepala + isi + '</tbody></table></div>';
+    if (container.getAttribute('data-histori-luar-rentang') === '1') {
+      const info = document.createElement('div');
+      info.className = 'text-xs text-muted';
+      info.style.marginTop = '8px';
+      info.textContent = 'Menampilkan seluruh transaksi karena tidak ada transaksi pada Rentang Data aktif.';
+      container.appendChild(info);
+    }
+
+    // Satu listener (event delegation) untuk SEMUA baris: tidak ada handler inline sehingga
+    // tidak ada masalah escaping dan tombol selalu berfungsi di desktop maupun HP.
+    if (!container.dataset.txDelegated) {
+      container.dataset.txDelegated = '1';
+      container.addEventListener('click', (event) => {
+        const tombol = event.target.closest('button[data-tx-action]');
+        if (!tombol) return;
+        const id = tombol.getAttribute('data-tx-id');
+        const aksi = tombol.getAttribute('data-tx-action');
+        if (aksi === 'edit') this.editTransactionById_(id, tombol.getAttribute('data-tx-type') || type);
+        else if (aksi === 'delete') this.deleteTransaction(id);
+      });
+    }
   }
 
   /** Edit transaksi berdasarkan id (dipakai tombol Aksi pada tabel Pengeluaran/Pemasukan). */
