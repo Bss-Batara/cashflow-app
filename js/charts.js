@@ -28,7 +28,7 @@ class FinCharts {
   /**
    * Cash Flow Bar Chart: Income vs Expense by Month or Date
    */
-  static renderCashFlowChart(canvasId, data) {
+  static renderCashFlowChart(canvasId, data, options = {}) {
     try {
       const canvas = document.getElementById(canvasId);
       if (!canvas) return;

@@ -283,9 +283,10 @@ class FinApp {
     this.renderIncome();
     this.renderPendingSyncIndicator();
     this.renderExpenseHistory();
-    this.renderCategoryBreakdown_('expense-history-chart', 'expense-category-breakdown', 'expense', 'Expense Breakdown');
+    this.renderCategoryBreakdown_('expense-history-chart', 'expense-category-breakdown', 'expense', 'Rincian Sumber Pengeluaran');
     this.renderPortfolio();
     this.renderSavingsHistory();
+    this.renderIncomeHistory_();
     this.renderCategoryBreakdown_('income-savings-chart', 'income-category-breakdown', 'income', 'Rincian Sumber Pemasukan');
     this.renderReports();
     this.renderCharts();
@@ -911,10 +912,36 @@ class FinApp {
   }
 
   /** Grafik histori tabungan (akumulasi nilai tabungan per tanggal transaksi). */
+  /**
+   * Grafik "Histori Pemasukan": menampilkan SELURUH transaksi PEMASUKAN per tanggal
+   * dalam Rentang Data aktif (sebelumnya kanvas ini keliru diisi data tabungan sehingga
+   * hanya tanggal tabungan yang tampak dan pemasukan lain hilang).
+   */
+  renderIncomeHistory_() {
+    const canvas = document.getElementById('income-savings-chart');
+    if (!canvas) return;
+    const empty = document.getElementById('income-savings-empty');
+    const semua = window.financeStore.getTransactions().filter(t => t.type === 'income');
+    const efektif = this.filterRentangEfektif_(semua, (t) => t.date);
+    const perTanggal = new Map();
+    efektif.rows.forEach(t => { const d = String(t.date || '').slice(0, 10); if (d) perTanggal.set(d, (perTanggal.get(d) || 0) + (Number(t.amount) || 0)); });
+    const tanggal = [...perTanggal.keys()].sort();
+    const series = tanggal.map(d => ({ label: d.slice(5), income: perTanggal.get(d), expense: 0 }));
+    if (series.length === 0) {
+      if (empty) empty.hidden = false;
+      canvas.style.display = 'none';
+      if (window.FinCharts) window.FinCharts.renderCashFlowChart('income-savings-chart', []);
+      return;
+    }
+    if (empty) empty.hidden = true;
+    canvas.style.display = '';
+    if (window.FinCharts) setTimeout(() => window.FinCharts.renderCashFlowChart('income-savings-chart', series), 30);
+  }
+
   renderSavingsHistory() {
+    // REVISI: kanvas pemasukan TIDAK lagi diisi data tabungan (penyebab data pemasukan hilang).
     const canvases = [
-      { canvasId: 'savings-history-chart', emptyId: 'savings-history-empty' },
-      { canvasId: 'income-savings-chart', emptyId: 'income-savings-empty' }
+      { canvasId: 'savings-history-chart', emptyId: 'savings-history-empty' }
     ].filter(entry => document.getElementById(entry.canvasId));
     if (canvases.length === 0) return;
 
@@ -952,7 +979,7 @@ class FinApp {
       if (empty) empty.hidden = true;
       if (canvas) canvas.style.display = '';
       if (window.FinCharts) {
-        setTimeout(() => window.FinCharts.renderCashFlowChart(entry.canvasId, series), 30);
+        setTimeout(() => window.FinCharts.renderCashFlowChart(entry.canvasId, series, { incomeColorTop: '#14532d', incomeColorBottom: '#065f46' }), 30);
       }
     });
 

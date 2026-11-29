@@ -869,7 +869,15 @@ window.financeStore = new FinanceStore();
       .filter(item => !deletedIds.has(item.investmentId))
       .map(item => {
         const name = String(item.name || '');
-        const category = name.startsWith('Tabungan ') ? name.substring(9) : (item.categoryId || 'Lainnya');
+        // REVISI: kategori harus berasal dari daftar kategori yang tersedia. Nilai teknis
+        // "investment-general" dari backend TIDAK ditampilkan sebagai kategori transaksi.
+        const DAFTAR = ['Dana Darurat', 'Saham', 'Reksadana', 'Emas', 'Kripto', 'Obligasi'];
+        let category = name.startsWith('Tabungan ') ? name.substring(9) : '';
+        if (!category || DAFTAR.indexOf(category) < 0) {
+          const kandidat = DAFTAR.find(k => name.toLowerCase().indexOf(k.toLowerCase()) >= 0);
+          const dariId = String(item.categoryId || '');
+          category = kandidat || (DAFTAR.indexOf(dariId) >= 0 ? dariId : (dariId && dariId !== 'investment-general' ? dariId : 'Dana Darurat'));
+        }
         return {
           id: item.investmentId,
           clientRef: (item && item.clientRef) ? String(item.clientRef) : '',
