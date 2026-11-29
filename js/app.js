@@ -283,8 +283,10 @@ class FinApp {
     this.renderIncome();
     this.renderPendingSyncIndicator();
     this.renderExpenseHistory();
+    this.renderCategoryBreakdown_('expense-history-chart', 'expense-category-breakdown', 'expense', 'Rincian Pengeluaran per Kategori');
     this.renderPortfolio();
     this.renderSavingsHistory();
+    this.renderCategoryBreakdown_('income-savings-chart', 'income-category-breakdown', 'income', 'Rincian Sumber Pemasukan');
     this.renderReports();
     this.renderCharts();
   }
@@ -597,6 +599,60 @@ class FinApp {
       if (hintEl) hintEl.textContent = 'Tidak ada perubahan lokal yang tertunda.';
       box.setAttribute('aria-label', 'Semua data sudah tersinkron dengan server');
     }
+  }
+
+  /**
+   * RINCIAN PER KATEGORI/SUMBER di bawah grafik (halaman Pengeluaran & Pemasukan).
+   * Memakai data transaksi nyata + filterRentangEfektif_ (bila rentang aktif kosong,
+   * seluruh data dipakai supaya rincian tidak ikut kosong bersama grafik).
+   */
+  renderCategoryBreakdown_(canvasId, containerId, type, jenisLabel) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    // 1) pastikan wadah rincian ada, tepat di bawah kartu grafik (dibuat otomatis).
+    let wadah = document.getElementById(containerId);
+    if (!wadah) {
+      const kartu = canvas.closest('.card');
+      const panel = document.createElement('div');
+      panel.className = 'card';
+      panel.style.marginTop = '16px';
+      panel.innerHTML = '<div class="card-header"><div class="card-title"><span>' + jenisLabel + '</span></div></div><div id="' + containerId + '" class="category-breakdown"></div>';
+      if (kartu && kartu.parentElement) kartu.parentElement.insertBefore(panel, kartu.nextSibling);
+      else (document.querySelector('.main-content') || document.body).appendChild(panel);
+      wadah = document.getElementById(containerId);
+    }
+    if (!wadah) return;
+
+    // 2) agregasi per kategori dari data nyata (dengan fallback rentang).
+    const semua = window.financeStore.getTransactions().filter(t => t.type === type);
+    const { rows } = this.filterRentangEfektif_(semua, (t) => t.date);
+    const perKategori = new Map();
+    rows.forEach(t => {
+      const nama = String(t.category || 'Tanpa Kategori');
+      perKategori.set(nama, (perKategori.get(nama) || 0) + (Number(t.amount) || 0));
+    });
+    const total = [...perKategori.values()].reduce((a, b) => a + b, 0);
+    const urut = [...perKategori.entries()].sort((a, b) => b[1] - a[1]);
+
+    if (urut.length === 0) {
+      wadah.innerHTML = '<div class="text-sm text-muted" style="padding: 8px 0;">Belum ada data ' + (type === 'income' ? 'pemasukan' : 'pengeluaran') + ' pada rentang ini.</div>';
+      return;
+    }
+
+    wadah.innerHTML = urut.map(([nama, nilai]) => {
+      const persen = total > 0 ? ((nilai / total) * 100).toFixed(1) : '0.0';
+      const lebar = total > 0 ? Math.max(2, Math.round((nilai / total) * 100)) : 0;
+      return '<div class="cb-row" style="padding: 8px 0;">' +
+        '<div style="display: flex; justify-content: space-between; gap: 10px; align-items: baseline;">' +
+          '<span class="font-medium" style="min-width: 0; overflow-wrap: anywhere;">' + escapeHtml(nama) + '</span>' +
+          '<span class="font-bold" style="white-space: nowrap;">' + window.formatIDR(nilai) + ' <span class="pct-muted">(' + persen + '%)</span></span>' +
+        '</div>' +
+        '<div style="height: 6px; border-radius: 999px; background: var(--bg-card-subtle); margin-top: 6px; overflow: hidden;">' +
+          '<div style="height: 100%; width: ' + lebar + '%; border-radius: 999px; background: ' + (type === 'income' ? 'var(--income-color)' : 'var(--expense-color)') + ';"></div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
   }
 
   renderExpenseHistory() {

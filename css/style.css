@@ -1700,3 +1700,9 @@ body.cf-authed .sync-status {
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
 }
+
+/* Rincian per kategori di bawah grafik (Pengeluaran & Pemasukan) */
+.category-breakdown { display: flex; flex-direction: column; gap: 2px; }
+.category-breakdown .cb-row { border-bottom: 1px dashed var(--border-subtle); }
+.category-breakdown .cb-row:last-child { border-bottom: 0; }
+@media (max-width: 480px) { .category-breakdown .cb-row { padding: 10px 0; } }
