@@ -962,11 +962,14 @@ class FinApp {
     const perDate = new Map();
     rows.forEach(row => perDate.set(row.date, (perDate.get(row.date) || 0) + row.value));
     const dates = [...perDate.keys()].sort();
-    let running = 0;
-    const series = dates.map(date => {
-      running += perDate.get(date);
-      return { label: date.slice(5), income: running, expense: 0 };
-    });
+    // FIX: tinggi batang harus PROPORSIONAL dengan nominal transaksi tanggal tersebut.
+    // Sebelumnya memakai nilai akumulasi (running) sehingga batang tampak seragam
+    // dan transaksi kecil tidak terlihat perbedaannya.
+    const series = dates.map(date => ({
+      label: date.slice(5),
+      income: perDate.get(date),
+      expense: 0
+    }));
 
     canvases.forEach(entry => {
       const canvas = document.getElementById(entry.canvasId);
