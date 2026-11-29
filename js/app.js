@@ -284,7 +284,6 @@ class FinApp {
     this.renderPendingSyncIndicator();
     this.renderExpenseHistory();
     this.renderCategoryBreakdown_('expense-history-chart', 'expense-category-breakdown', 'expense', 'Expense Breakdown');
-      this.renderExpenseSources_();
     this.renderPortfolio();
     this.renderSavingsHistory();
     this.renderCategoryBreakdown_('income-savings-chart', 'income-category-breakdown', 'income', 'Rincian Sumber Pemasukan');
@@ -1031,8 +1030,10 @@ class FinApp {
                 <div class="text-xs text-muted">${savingDate || '-'}</div>
               </td>
               <td style="text-align: right;">
+                <div style="display: flex; flex-direction: row; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; align-items: center;">
                 <button class="btn btn-secondary btn-sm" style="min-height: 34px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" onclick="app.quickEditPrice('${escapeHtml(inv.id)}', ${Number(inv.currentPrice) || 0})" title="Edit nominal tabungan">&#9998; Edit</button>
-                <button class="btn btn-secondary btn-sm" style="min-height: 34px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--expense-color); margin-left: 6px;" onclick="app.deleteInvestment('${escapeHtml(inv.id)}')" title="Hapus tabungan">&#128465; Hapus</button>
+                <button class="btn btn-secondary btn-sm" style="min-height: 34px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--expense-color);" onclick="app.deleteInvestment('${escapeHtml(inv.id)}')" title="Hapus tabungan">&#128465; Hapus</button>
+                </div>
               </td>
             </tr>
           `;
