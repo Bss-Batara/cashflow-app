@@ -1,0 +1,17 @@
+{
+  "name": "cashflow-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CashFlow - aplikasi catatan keuangan (PWA + pembungkus Android/iOS)",
+  "scripts": {
+    "web": "node server.js",
+    "cap:install": "npm i -D @capacitor/cli && npm i @capacitor/core @capacitor/android @capacitor/ios",
+    "cap:init": "npx cap init \"CashFlow\" com.bssbatara.cashflow --web-dir=.",
+    "cap:add:android": "npx cap add android",
+    "cap:add:ios": "npx cap add ios",
+    "cap:sync": "npx cap sync",
+    "android:apk": "cd android && gradlew.bat assembleDebug",
+    "android:open": "npx cap open android",
+    "ios:open": "npx cap open ios"
+  }
+}

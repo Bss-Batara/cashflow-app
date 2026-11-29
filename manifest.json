@@ -1,61 +1,65 @@
 {
   "id": "/cashflow-app/",
-  "name": "CashFlow - Catat Keuangan & Portofolio",
+  "name": "CashFlow - Catatan Keuangan",
   "short_name": "CashFlow",
-  "description": "Aplikasi pelacak cash flow, pengeluaran harian, dan portofolio investasi terpadu",
-  "start_url": "index.html",
-  "scope": "/cashflow-app/",
-  "display": "standalone",
-  "background_color": "#fbf8f8",
-  "theme_color": "#be123c",
-  "orientation": "portrait",
+  "description": "Catatan pemasukan, pengeluaran, dan tabungan harian dengan sinkronisasi Google Spreadsheet.",
   "lang": "id",
   "dir": "ltr",
+  "start_url": "./index.html?src=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#be123c",
   "categories": [
     "finance",
     "productivity"
   ],
   "icons": [
     {
-      "src": "assets/icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-maskable-512.png",
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
       "purpose": "any"
     }
   ],
-  "screenshots": [
+  "shortcuts": [
     {
-      "src": "assets/screenshot-mobile.png",
-      "sizes": "1080x1920",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Ringkasan keuangan di ponsel"
+      "name": "Catat Pengeluaran",
+      "short_name": "Pengeluaran",
+      "url": "./index.html?view=expenses"
     },
     {
-      "src": "assets/screenshot-desktop.png",
-      "sizes": "1920x1080",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Dasbor keuangan di desktop"
+      "name": "Catat Pemasukan",
+      "short_name": "Pemasukan",
+      "url": "./index.html?view=income"
+    },
+    {
+      "name": "Tabungan",
+      "short_name": "Tabungan",
+      "url": "./index.html?view=portfolio"
     }
-  ],
-  "prefer_related_applications": false
+  ]
 }
