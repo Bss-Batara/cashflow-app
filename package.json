@@ -13,7 +13,9 @@
     "android:apk": "npm run web:pack && cd android && gradlew.bat assembleDebug",
     "android:open": "npx cap open android",
     "ios:open": "npx cap open ios",
-    "web:pack": "node mobile-webpack.mjs"
-  },
-  "type": "module"
+    "web:pack": "node mobile-webpack.mjs",
+    "test:browser": "node tests/run-all.mjs",
+    "test:unit": "node --test test/core.test.mjs && node --test test/client-ref.test.mjs",
+    "test:core": "node tests/run-all.mjs --core"
+  }
 }

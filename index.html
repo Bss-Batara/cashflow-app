@@ -13,8 +13,9 @@
   
   <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=20261131e">
+  <link rel="stylesheet" href="css/style.css?v=20261201a">
   <link rel="stylesheet" href="css/login.css?v=20261128c">
 </head>
 <body>
@@ -249,7 +250,7 @@
         <!-- Mobile Sync Banner (Visible when running on server) -->
         <div id="mobile-sync-banner" class="card" style="display: none; align-items: center; justify-content: space-between; background: linear-gradient(135deg, #fff5f5 0%, #ffffff 100%); border: 1.5px dashed var(--border-color); padding: 12px 18px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 12px;">
-            <span style="font-size: 1.5rem;">📱</span>
+            <span style="font-size: 1.5rem;">ðŸ“±</span>
             <div>
               <div class="font-bold text-sm" style="color: var(--text-dark-red);">Buka di Smartphone / HP Anda (Wi-Fi sama):</div>
               <div class="text-xs text-secondary">Ketik di browser HP: <a id="mobile-sync-link" href="#" target="_blank" class="font-bold text-primary" style="text-decoration: underline;"></a></div>
@@ -278,7 +279,7 @@
           <div class="metric-card expense">
             <div class="metric-top">
               <span class="metric-label">Total Pengeluaran</span>
-              <div class="metric-icon-wrap">↑</div>
+              <div class="metric-icon-wrap">â†‘</div>
             </div>
             <div id="dash-total-expense" class="metric-value text-expense">Rp 0</div>
             <div class="metric-sub">Bedakan Kebutuhan dan Keinginan</div>
@@ -287,7 +288,7 @@
           <div class="metric-card income">
             <div class="metric-top">
               <span class="metric-label">Total Pemasukan</span>
-              <div class="metric-icon-wrap">↓</div>
+              <div class="metric-icon-wrap">â†“</div>
             </div>
             <div id="dash-total-income" class="metric-value text-income">Rp 0</div>
             <div class="metric-sub">Tingkatkan Skill dan Tambah Pemasukan</div>
@@ -434,7 +435,7 @@
           <div class="metric-card income">
             <div class="metric-top">
               <span class="metric-label">Total Pemasukan</span>
-              <div class="metric-icon-wrap">💰</div>
+              <div class="metric-icon-wrap">ðŸ’°</div>
             </div>
             <div id="income-total-val" class="metric-value text-income">Rp 0</div>
           </div>
@@ -660,7 +661,7 @@
             </div>
           </div>
           <p class="text-sm" style="margin-bottom: 10px;">
-            Masuk sebagai <strong id="cf-session-user">—</strong>
+            Masuk sebagai <strong id="cf-session-user">â€”</strong>
           </p>
           <p class="text-sm text-secondary" style="margin-bottom: 14px;">
             <strong>Keuangan yang Sehat di Mulai dari Kesadaran !</strong><br>
@@ -769,7 +770,7 @@
             <button type="button" class="quick-chip" onclick="app.addAmount(25000)">+25rb</button>
             <button type="button" class="quick-chip" onclick="app.addAmount(50000)">+50rb</button>
             <button type="button" class="quick-chip" onclick="app.addAmount(100000)">+100rb</button>
-            <button type="button" class="quick-chip quick-chip-clear" onclick="app.clearAmount()" title="Hapus / Reset">✕</button>
+            <button type="button" class="quick-chip quick-chip-clear" onclick="app.clearAmount()" title="Hapus / Reset">âœ•</button>
           </div>
         </div>
 
@@ -860,7 +861,7 @@
             <button type="button" class="quick-chip" onclick="app.addInvestAmount(25000)">+25rb</button>
             <button type="button" class="quick-chip" onclick="app.addInvestAmount(50000)">+50rb</button>
             <button type="button" class="quick-chip" onclick="app.addInvestAmount(100000)">+100rb</button>
-            <button type="button" class="quick-chip quick-chip-clear" onclick="app.clearInvestAmount()" title="Hapus / Reset">✕</button>
+            <button type="button" class="quick-chip quick-chip-clear" onclick="app.clearInvestAmount()" title="Hapus / Reset">âœ•</button>
           </div>
         </div>
 
@@ -888,13 +889,13 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/api.js?v=20261131e"></script>
-  <script src="js/store.js?v=20261131e"></script>
+  <script src="js/api.js?v=20261201a"></script>
+  <script src="js/store.js?v=20261201a"></script>
   <script src="js/charts.js?v=20261128c"></script>
-  <script src="js/auth.js?v=20261131e"></script>
-  <script src="js/date-range.js?v=20261131e"></script>
-  <script src="js/export-xlsx.js?v=20261131e"></script>
-  <script src="js/app.js?v=20261131e"></script>
+  <script src="js/auth.js?v=20261201a"></script>
+  <script src="js/date-range.js?v=20261201a"></script>
+  <script src="js/export-xlsx.js?v=20261201a"></script>
+  <script src="js/app.js?v=20261201a"></script>
 
   <!-- SERVICE WORKER (PWA installable) -->
   <script>

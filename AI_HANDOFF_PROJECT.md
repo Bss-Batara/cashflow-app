@@ -159,7 +159,29 @@ Hapus → hapus lokal + recordVoided_() + enqueueSync('transaction','void',{id,v
     `C:\Users\Batara\Documents\deepseek-harness\default-workspace\tools\cashflow-*.mjs`
     (repo produksi tetap bersih). Hanya aset aplikasi yang masuk repo.
 
-### 5.3 Lingkungan (fakta yang perlu diketahui AI berikutnya)
+### 5.4 Jebakan yang PERNAH terjadi (jangan diulang)
+
+| Jebakan | Akibat | Pencegahan |
+|---|---|---|
+| Menambahkan `"type": "module"` ke `package.json` | **`server.js` (CommonJS) gagal start** → semua suite browser gagal (`ERR_CONNECTION_REFUSED`) | Jangan pernah menambahkan `type: module`. Skrip bantu pakai ekstensi `.mjs` |
+| Menulis berkas dengan `>` di PowerShell | Berkas jadi **UTF-16** (rusak untuk web) | Pakai `.NET [IO.File]::WriteAllText` + `UTF8Encoding($false)`, atau tool `write` |
+| Salah line-ending (LF ⇄ CRLF) | Diff tampak mengubah **seluruh berkas** (ribuan baris) | Samakan dengan `git cat-file blob HEAD:<berkas>` |
+| `git commit -m` berisi tanda kutip/`-` | Dianggap *pathspec* → commit gagal | Pakai `-F <berkas pesan>` |
+| Mengutip bersarang di PowerShell | Skrip gagal parse (tidak ada yang jalan) | Tulis skrip **Node/Python** lalu jalankan |
+| Membuang baris lokal "karena tidak ada di server" | **Kehilangan data pengguna** | Hanya buang bila ada **tombstone** (bukti hapus) |
+| Mengandalkan `clientRef` dari server | Backend lama tidak mengembalikannya → baris ganda | Sediakan **fallback tanda tangan** (judul+nominal+tanggal) |
+| Menjadikan `not found` sebagai error permanen untuk create | Transaksi pengguna dibuang tanpa terkirim | **Create tidak pernah dipensiunkan** |
+| Memakai `||` di PowerShell 5.1 | Perintah gagal parse | Pakai `-or` / pernyataan terpisah |
+| Mengedit teks ber-kutip lewat `node -e` | Kutip hilang → skrip rusak | Tulis berkas skrip, jangan `-e` |
+
+> **Catatan berkas lama di repo:** `AGENTS.md` dan `PROJECT_CONTEXT_AI.md` sebagian menjelaskan
+> **proyek lain/legacy** (UangHarian: `gas/Code.gs`, `/mock-gas`, port 4173). Untuk CashFlow,
+> rujukan yang benar adalah **dokumen ini**. Selain itu `js/config.js` dan `js/format.js`
+> **sudah tidak dimuat** oleh `index.html` (fungsinya menyatu di `js/api.js`/`js/app.js`) —
+> jangan bingung bila menemukannya.
+
+### 5.5 Lingkungan (fakta yang perlu diketahui AI berikutnya)
+
 - Python: `C:\Users\Batara\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe` (punya Pillow).
 - Node: `C:\Users\Batara\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe` (v22).
 - **Tidak ada** JDK, Android SDK, Gradle, adb di mesin ini → APK **tidak bisa** dibangun lokal;
@@ -170,24 +192,30 @@ Hapus → hapus lokal + recordVoided_() + enqueueSync('transaction','void',{id,v
 
 ## 6. Daftar Suite Uji & Cara Menjalankannya
 
-Jalankan dulu server: `node server.js` (di repo), lalu jalankan verifier:
+> **Suite uji kini ADA DI DALAM REPO** (`tests/browser/`, 38 berkas) sehingga AI mana pun yang
+> meng-clone repo dapat menjalankannya tanpa salinan tambahan. Runner: `npm run test:browser`.
+> (Salinan kerja saya ada juga di `…\default-workspace\tools\cashflow-*.mjs` — isinya sama.)
+
+Cara tercepat (menyalakan server statis & menjalankan semuanya):
 
 ```powershell
-$ws='C:\Users\Batara\Documents\deepseek-harness\default-workspace'
-node "$ws\tools\cashflow-audit-final-verify.mjs"     # integritas: submit, hapus, offline, tombstone, backup
-node "$ws\tools\cashflow-dup-verify.mjs"             # 13 uji anti-duplikasi (klik cepat, timeout, reload)
-node "$ws\tools\cashflow-p0-verify.mjs"              # 7 uji integritas data (tidak ada data hilang)
-node "$ws\tools\cashflow-mobile-parity-verify.mjs"   # 360/390/414: tabel, edit, grafik
-node "$ws\tools\cashflow-mobile-only-verify.mjs"     # tombol utuh, label, batas belanja
-node "$ws\tools\cashflow-home-verify.mjs"            # kartu net worth kuning emas + teks indikator
-node "$ws\tools\cashflow-home-bold-verify.mjs"       # label/nominal bold putih + rincian normal
-node "$ws\tools\cashflow-expense-page-verify.mjs"    # struktur halaman Pengeluaran (tanpa filter)
-node "$ws\tools\cashflow-reports-donut-verify.mjs"   # donut 4 komponen + warna tepat
-node "$ws\tools\cashflow-reports-split-verify.mjs"   # pemisahan kartu Ringkasan vs Indikator
-node "$ws\tools\cashflow-savings-chart-verify.mjs"   # tinggi batang tabungan proporsional
-node "$ws\tools\cashflow-histori-edit-final.mjs"     # tabel histori + edit/hapus
-node "$ws\tools\cashflow-revisi4b-verify.mjs"        # grafik pemasukan = data pemasukan
-node "$ws\tools\cashflow-revisi5-verify.mjs"         # home tanpa aksi, judul, grafik laporan
+cd D:\2026\24_CLOUDE\7_Cashflow-app
+npm run test:browser            # semua suite + ringkasan lulus/gagal
+node tests/run-all.mjs dup      # hanya suite yang namanya memuat "dup"
+```
+
+Bila Chrome tidak di lokasi standar: set `CHROME_PATH` (Windows/macOS/Linux).
+
+> **Hasil runner terakhir:** `npm run test:browser` → **27/38 lulus**. Dari 11 yang gagal,
+> **semuanya suite HISTORIS** (ditulis untuk UI versi lama) — **tidak ada** suite inti yang gagal.
+> Daftar & alasannya ada di `tests/HISTORIS.md`. Untuk gerbang cepat pakai `npm run test:core`.
+> Aturan: jangan mengubah aplikasi demi membuat suite historis hijau — perbarui ekspektasi ujinya.
+
+Cara manual (satu suite, server harus jalan):
+
+```powershell
+node server.js                  # di satu terminal (http://127.0.0.1:3000)
+node tests/browser/cashflow-audit-final-verify.mjs
 ```
 
 Uji milik proyek (dari folder repo):
