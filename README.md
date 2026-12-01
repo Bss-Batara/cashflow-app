@@ -2,6 +2,19 @@
 
 Aplikasi web modern, responsif, cepat, dan mandiri (*zero external dependencies*) untuk mencatat **Arus Kas (Cash Flow & Income)**, **Pengeluaran Harian**, serta melacak **Portofolio Investasi** secara real-time. Didesain secara khusus agar sangat nyaman digunakan di **Laptop/Desktop** maupun **Smartphone (HP Android/iPhone)**.
 
+> ### 📌 Untuk AI / developer yang melanjutkan proyek ini
+> **Baca dulu [`AI_HANDOFF_PROJECT.md`](AI_HANDOFF_PROJECT.md)** — berisi resume seluruh pengerjaan
+> (Batch 6 → sekarang), daftar skill/tool yang dipakai, aturan wajib (data integrity), cara menjalankan
+> semua suite uji, prosedur rilis, dan langkah melanjutkan.
+> Untuk memasang di HP (PWA/APK Android/iOS): **[`MOBILE_BUILD.md`](MOBILE_BUILD.md)**.
+>
+> *Catatan:* sebagian uraian fitur di bawah ini adalah deskripsi lama. Perubahan terbaru yang sudah
+> berlaku antara lain: kartu **Aktivitas Transaksi Terbaru** di Beranda tanpa tombol aksi; halaman
+> **Pengeluaran** tidak lagi punya filter Hari Ini/Kemarin/7 Hari/Bulan/Semua (mengikuti **Rentang Data**
+> di Ringkasan); default anggaran profil baru **Rp 0** (bukan Rp 200.000); tabel histori Pengeluaran &
+> Pemasukan punya kolom **Aksi (Edit/Hapus)**; dan halaman **Laporan** kini memakai **Donut Chart**
+> (Pemasukan/Pengeluaran/Tabungan/Uang Tersimpan).
+
 ---
 
 ## 🌟 Fitur Utama
