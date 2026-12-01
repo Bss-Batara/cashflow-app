@@ -8,3 +8,6 @@ node_modules/
 *.apk
 *.aab
 *.ipa
+
+# Keluaran uji (artefak sementara, bukan bagian aplikasi)
+.release/
