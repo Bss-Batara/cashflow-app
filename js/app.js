@@ -589,10 +589,15 @@ class FinApp {
       if (labelEl) labelEl.textContent = 'data menunggu dikirim ke server';
       let retiredCount = 0;
       try { retiredCount = JSON.parse(localStorage.getItem('cf.syncRetired.v1') || '[]').length; } catch (error) { retiredCount = 0; }
+      const perluTindakan = Number(this.pendingAttention || 0);
       if (hintEl) {
-        hintEl.textContent = retiredCount > 0
-          ? 'Data akan dikirim otomatis saat koneksi tersedia. ' + retiredCount + ' data perlu tindakan (targetnya sudah tidak ada di server).'
-          : 'Data akan dikirim otomatis saat koneksi tersedia.';
+        // Kalimat dasar dipertahankan (kontrak UI yang sudah diuji) lalu ditambah rincian
+        // supaya item yang perlu tindakan tidak pernah diam-diam.
+        let teksHints = 'Data akan dikirim otomatis saat koneksi tersedia.';
+        if (perluTindakan > 0) teksHints += ' ' + perluTindakan + ' data perlu tindakan.';
+        if (retiredCount > 0) teksHints += ' ' + retiredCount + ' data tertunda (targetnya sudah tidak ada di server).';
+        if (this.lastSyncError) teksHints += ' Pesan server: ' + this.lastSyncError + '.';
+        hintEl.textContent = teksHints;
       }
       box.setAttribute('aria-label', count + ' data lokal menunggu dikirim ke server');
     } else {
@@ -1630,6 +1635,7 @@ class FinApp {
     this.queueRunning = true;
     this.updateSyncStatus('syncing');
     let processed = 0;
+    let perluPerhatian = 0;
 
     try {
       const pendingTx = queue.filter(item => item.kind === 'transaction' && item.op === 'create');
@@ -1795,19 +1801,49 @@ class FinApp {
            * membuang transaksi pengguna tanpa pernah dikirim (antrean kosong, tanpa POST).
            */
           const isCreateOp = item.op === 'create';
+
+          /**
+           * Batch 36 P0 SINKRONISASI LINTAS PERANGKAT.
+           * Sebelumnya SETIAP kegagalan item menghentikan seluruh antrean (break). Akibatnya
+           * satu transaksi dengan kategori yang tidak dikenal server membekukan SEMUA
+           * transaksi berikutnya di perangkat itu selamanya — gejalanya persis "data baru
+           * hanya muncul di perangkat yang mencatat, perangkat lain tidak menerima".
+           *
+           * Aturan baru:
+           * - Kegagalan JARINGAN -> berhenti (jangan menghantam server saat offline/koneksi
+           *   bermasalah); seluruh item tetap tersimpan untuk dicoba lagi.
+           * - Item lain yang gagal -> DIPERTAHANKAN (tidak ada data hilang) tetapi TIDAK
+           *   menghalangi item berikutnya; dicoba lagi pada siklus sinkronisasi berikutnya.
+           * - Operasi non-create yang tidak mungkin berhasil -> dipensiunkan (seperti semula).
+           */
+          const gagalJaringan = typeof navigator !== 'undefined' && navigator.onLine === false
+            ? true
+            : /jaringan|timeout|tidak dapat menghubungi|failed to fetch|networkerror|load failed|server tidak merespons/i.test(message);
+
+          if (gagalJaringan) {
+            console.warn('[CashFlow] Antrean tertahan karena jaringan (dicoba lagi nanti):', this.lastSyncError);
+            break;
+          }
+
           if (permanent && !isCreateOp && typeof store.retireSyncItem === 'function') {
             store.retireSyncItem(item.id, message);
             console.warn('[CashFlow] Operasi tidak mungkin berhasil; dipindahkan ke daftar tertunda (tetap tersimpan):', message);
             continue;
           }
 
-          console.warn('[CashFlow] Antrean tertahan (akan dicoba lagi):', this.lastSyncError);
-          break;
+          perluPerhatian += 1;
+          console.warn('[CashFlow] Item antrean perlu perhatian (item lain tetap diproses):', message);
+          continue;
         }
       }
     } finally {
       this.queueRunning = false;
-      if (store.getSyncQueue().length === 0) this.lastSyncError = '';
+      // Jumlah item yang gagal diproses siklus ini (dipakai indikator agar tidak diam-diam).
+      this.pendingAttention = perluPerhatian;
+      if (store.getSyncQueue().length === 0) {
+        this.lastSyncError = '';
+        this.pendingAttention = 0;
+      }
     }
 
     if (processed > 0) {

@@ -417,7 +417,7 @@ class FinanceStore {
         .map(item => [String(item.data.id), item.data])
     );
 
-    return [...extras, ...this.preservedLocalTransactions_(base, pendingVoid), ...base].map(row => {
+    const gabungan = [...extras, ...this.preservedLocalTransactions_(base, pendingVoid), ...base].map(row => {
       const upd = pendingUpdate.get(String(row.id));
       if (!upd) return row;
       return {
@@ -432,6 +432,25 @@ class FinanceStore {
         pending: true
       };
     });
+    /**
+     * ANTI-DUPLIKAT: selama sebuah create masih menunggu di antrean, baris yang sama bisa
+     * muncul dari extras (item antrean) DAN dari preservedLocalTransactions_ (salinan lokal).
+     * Satu id hanya boleh muncul sekali; versi dari antrean dipakai karena paling baru.
+     */
+    return this.dedupeById_(gabungan);
+  }
+
+  /** Buang baris dengan id yang sama, pertahankan kemunculan pertama (paling baru). */
+  dedupeById_(rows) {
+    const hasil = [];
+    const terlihat = new Set();
+    (rows || []).forEach(row => {
+      const kunci = String(row && row.id);
+      if (terlihat.has(kunci)) return;
+      terlihat.add(kunci);
+      hasil.push(row);
+    });
+    return hasil;
   }
 
   mergeInvestmentsWithQueue_(serverInvestments) {
@@ -469,7 +488,7 @@ class FinanceStore {
         pending: true
       }));
 
-    return [...extras, ...this.preservedLocalInvestments_(base, pendingVoid), ...base];
+    return this.dedupeById_([...extras, ...this.preservedLocalInvestments_(base, pendingVoid), ...base]);
   }
 
   // --- Transactions ---

@@ -26,6 +26,16 @@ function seedDefaultCategoriesFor_(ownerId) {
     ['expense-entertainment', 'expense', 'Hiburan', 'Hiburan', '#a855f7', 'film'],
     ['expense-education', 'expense', 'Edukasi & Belajar', 'Edukasi & belajar', '#3b82f6', 'book-open'],
     ['expense-health', 'expense', 'Kesehatan', 'Kesehatan', '#ec4899', 'heart-pulse'],
+    // Kategori di bawah ini SUDAH tersedia di UI aplikasi sejak awal, tetapi belum pernah
+    // di-seed di server. Akibatnya transaksi dengan kategori tersebut gagal terkirim
+    // ("categoryId does not refer to an active category") dan antrean sinkronisasi macet —
+    // data hanya ada di perangkat yang mencatat. Seed ini idempoten: login berikutnya
+    // menambahkan baris yang belum ada untuk pemilik tersebut.
+    ['expense-fashion', 'expense', 'Belanja Pribadi & Fashion', 'Belanja Pribadi & Fashion', '#d97706', 'shopping-bag'],
+    ['expense-family', 'expense', 'Keluarga, Anak & Orang Tua', 'Keluarga, Anak & Orang Tua', '#7e22ce', 'users'],
+    ['expense-charity', 'expense', 'Sedekah, Zakat & Sosial', 'Sedekah, Zakat & Sosial', '#10b981', 'hand-heart'],
+    ['expense-installment', 'expense', 'Cicilan & Finansial', 'Cicilan & Finansial', '#ea580c', 'credit-card'],
+    ['expense-other', 'expense', 'Lain-lain', 'Lain-lain', '#64748b', 'circle-ellipsis'],
     ['investment-general', 'investment', 'Investasi', 'Investasi', '#06b6d4', 'trending-up']
   ];
 

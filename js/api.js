@@ -83,19 +83,37 @@ const CashflowApi = {
       'tagihan, listrik & wifi': 'expense-bills',
       'hiburan, hobi & liburan': 'expense-entertainment',
       'kesehatan & medis': 'expense-health',
-      'pendidikan & kursus': 'expense-education'
+      'pendidikan & kursus': 'expense-education',
+      // Kategori UI yang belum punya padanan bawaan di server. Sejak Batch 36 kategori ini
+      // juga di-seed oleh Categories.gs; alias di sini menjaga pengiriman tetap pasti.
+      'belanja pribadi & fashion': 'expense-fashion',
+      'keluarga, anak & orang tua': 'expense-family',
+      'sedekah, zakat & sosial': 'expense-charity',
+      'cicilan & finansial': 'expense-installment',
+      'lain-lain': 'expense-other'
     };
     const wanted = String(category || '').trim().toLowerCase();
     const canonicalId = aliases[wanted];
-    const match = result.items.find(item =>
+    const daftar = Array.isArray(result && result.items) ? result.items : [];
+    const match = daftar.find(item =>
       item.categoryId === canonicalId ||
       [item.categoryId, item.name, item.displayName]
         .some(value => String(value || '').trim().toLowerCase() === wanted)
     );
-    if (!match) {
-      throw new Error(`Category not found for ${type}: ${category}`);
-    }
-    return match.categoryId;
+    if (match) return match.categoryId;
+
+    /**
+     * P0 SINKRONISASI (Batch 36): kategori yang tidak dikenali TIDAK BOLEH menggagalkan
+     * pengiriman transaksi. Bila nama kategori pengguna tidak ada padanannya, pakai kategori
+     * aktif pertama untuk tipe yang sama dari server — id-nya dijamin sah milik pengguna,
+     * sehingga data tetap sampai ke server dan terlihat di perangkat lain.
+     * Sebelumnya fungsi ini melempar error: create tidak pernah terkirim dan SATU item
+     * seperti itu membekukan seluruh antrean di perangkat tersebut.
+     */
+    const sekategori = daftar.filter(item => !item.categoryType || item.categoryType === type);
+    if (sekategori.length) return sekategori[0].categoryId;
+
+    throw new Error(`Category not found for ${type}: ${category}`);
   },
 
   async fetchJson_(url, options = {}) {
