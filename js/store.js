@@ -234,6 +234,36 @@ class FinanceStore {
       : null;
   }
 
+  /**
+   * Pakai identitas SERVER untuk baris lokal yang baru diakui server
+   * ("tx-…" -> transactionId server). Tanpa ini, baris lokal baru mendapat id server
+   * saat tarikan berikutnya; bila tarikan itu gagal (jaringan), edit/hapus pada
+   * jendela tersebut dianggap "belum pernah terkirim" sehingga perubahan tidak
+   * pernah sampai ke server dan baris terlihat muncul kembali.
+   *
+   * Mengembalikan: 'adopted' (id lokal diganti), 'missing' (baris lokal sudah
+   * dihapus pengguna), 'no-id' (server tidak mengembalikan identitas).
+   */
+  adoptServerRecord_(kind, localId, record) {
+    const serverId = record && (record.transactionId || record.investmentId);
+    if (!localId || !serverId) return 'no-id';
+    const isInvestment = kind === 'investment';
+    const rows = isInvestment ? this.getInvestments() : this.getTransactions();
+    let found = false;
+    const next = rows.map(row => {
+      if (String(row && row.id) !== String(localId)) return row;
+      found = true;
+      return Object.assign({}, row, {
+        id: String(serverId),
+        clientRef: record.clientRef || row.clientRef || ''
+      });
+    });
+    if (!found) return 'missing';
+    if (isInvestment) this.saveInvestments(next);
+    else this.saveTransactions(next);
+    return 'adopted';
+  }
+
   removeSyncItem(id) {
     this.saveSyncQueue(this.getSyncQueue().filter(item => item.id !== id));
   }
@@ -354,7 +384,15 @@ class FinanceStore {
     );
     const pendingCreate = queue.filter(item => item.kind === 'transaction' && item.op === 'create');
 
-    const base = (serverTransactions || []).filter(item => !pendingVoid.has(String(item.id)));
+    // AUDIT: bukti hapus (tombstone) juga menyaring baris SERVER. Tanpa ini, baris yang
+    // sudah dihapus dapat muncul kembali bila void-nya belum sempat terkirim ke server
+    // (mis. tarikan tepat setelah create gagal karena jaringan).
+    const buktiHapusServer = this.getVoidedSet_();
+    const base = (serverTransactions || []).filter(item =>
+      !pendingVoid.has(String(item.id)) &&
+      !buktiHapusServer.has(String(item.id)) &&
+      !(item.clientRef && buktiHapusServer.has(String(item.clientRef)))
+    );
     const signature = new Set(base.map(item =>
       [item.title, Number(item.amount) || 0, item.date].join('|')
     ));
@@ -403,7 +441,13 @@ class FinanceStore {
     );
     const pendingCreate = queue.filter(item => item.kind === 'investment' && item.op === 'create');
 
-    const base = (serverInvestments || []).filter(item => !pendingVoid.has(item.id));
+    // AUDIT: idem untuk tabungan — bukti hapus menyaring baris server.
+    const buktiHapusServer = this.getVoidedSet_();
+    const base = (serverInvestments || []).filter(item =>
+      !pendingVoid.has(item.id) &&
+      !buktiHapusServer.has(String(item.id)) &&
+      !(item.clientRef && buktiHapusServer.has(String(item.clientRef)))
+    );
     const signature = new Set(base.map(item =>
       [item.name, Number(item.buyPrice) || 0, item.dateBought].join('|')
     ));

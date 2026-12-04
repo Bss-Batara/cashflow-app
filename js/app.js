@@ -1666,10 +1666,11 @@ class FinApp {
             const refMatch = serverTxRows.some(row => row.clientRef && row.clientRef === (item.clientRef || item.id));
             const fallbackMatch = Number(item.attempts || 0) > 0 && serverTxRows.some(row => !row.clientRef && sameTx(row, item.data));
             const alreadyOnServer = refMatch || fallbackMatch;
+            let acknowledged = null;
             if (!alreadyOnServer) {
               const categoryId = await api.resolveCategoryId(item.data.category, item.data.type);
               window.financeStore.markSyncAttempt(item.id);
-              await api.post('createTransaction', {
+              acknowledged = await api.post('createTransaction', {
                 clientRef: item.clientRef || item.id,
                 type: item.data.type,
                 title: item.data.title,
@@ -1680,7 +1681,11 @@ class FinApp {
                 wallet: item.data.wallet || '',
                 note: item.data.note || ''
               });
+            } else {
+              // Sudah ada di server (kiriman sebelumnya berhasil): pakai baris itu.
+              acknowledged = serverTxRows.find(row => row.clientRef && row.clientRef === (item.clientRef || item.id)) || null;
             }
+            this.adoptAcknowledgedCreate_(store, 'transaction', item, acknowledged);
           } else if (item.kind === 'transaction' && item.op === 'update') {
           const current = await api.get('listTransactions', { includeVoided: 'true' });
           const row = (current.items || []).find(tx => tx.transactionId === item.data.id);
@@ -1728,9 +1733,10 @@ class FinApp {
             const refMatch = serverInvRows.some(row => row.clientRef && row.clientRef === (item.clientRef || item.id));
             const fallbackMatch = Number(item.attempts || 0) > 0 && serverInvRows.some(row => !row.clientRef && sameInv(row, item.data));
             const alreadyOnServer = refMatch || fallbackMatch;
+            let acknowledged = null;
             if (!alreadyOnServer) {
               window.financeStore.markSyncAttempt(item.id);
-              await api.post('createInvestment', {
+              acknowledged = await api.post('createInvestment', {
                 clientRef: item.clientRef || item.id,
                 name: item.data.name,
                 code: item.data.code,
@@ -1743,7 +1749,10 @@ class FinApp {
                 dateBought: item.data.dateBought,
                 notes: item.data.notes || ''
               });
+            } else {
+              acknowledged = serverInvRows.find(row => row.clientRef && row.clientRef === (item.clientRef || item.id)) || null;
             }
+            this.adoptAcknowledgedCreate_(store, 'investment', item, acknowledged);
           } else if (item.kind === 'investment' && item.op === 'void') {
             // Idem untuk tabungan/investasi: pastikan ter-void di server dulu.
             await this.ensureVoidedOnServer_('listInvestments', 'voidInvestment', 'investmentId', item.data.id);
@@ -1977,6 +1986,27 @@ class FinApp {
       return { synced: false, offline: !navigator.onLine, processed: result.processed };
     }
     return { synced: true, processed: result.processed };
+  }
+
+  /**
+   * Setelah server MENGUKUHUI sebuah create, identitas server harus langsung dipakai
+   * pada baris lokal. Bila baris lokal sudah dihapus pengguna saat pengiriman masih
+   * berjalan, server TETAP sudah memiliki baris tersebut — karena itu hapus wajib
+   * dipastikan ter-void di server, bukan hanya di perangkat ini.
+   */
+  adoptAcknowledgedCreate_(store, kind, item, acknowledged) {
+    if (!store || typeof store.adoptServerRecord_ !== 'function') return;
+    const serverId = acknowledged && (acknowledged.transactionId || acknowledged.investmentId);
+    if (!serverId) return;
+
+    const status = store.adoptServerRecord_(kind, item.data.id, acknowledged);
+    if (status !== 'missing') return;
+
+    store.enqueueSync(kind, 'void', {
+      id: String(serverId),
+      version: acknowledged.version,
+      clientRef: acknowledged.clientRef || item.clientRef || ''
+    });
   }
 
   /**

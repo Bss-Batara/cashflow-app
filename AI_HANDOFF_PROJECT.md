@@ -247,8 +247,10 @@ client-ref **fail 0** · e2e-smoke **8/8** · e2e-edit **9/9**.
    dedup massal, tanpa menimpa backup. Semua uji memakai **data contoh di browser/mock**.
 2. **Jangan deduplikasi otomatis** data lama. Bila perlu, hanya **daftar kandidat non-destruktif**
    untuk ditinjau pengguna.
-3. **Backend hanya diubah bila pemilik mengizinkan & meng-deploy** dari editor Apps Script.
-   (Kasus `includeVoided` sudah ada di kode backend repo, jadi klien aman walau belum di-deploy.)
+3. **Backend hanya diubah bila pemilik mengizinkan** — dan ketahui bahwa push ke `main` yang
+   menyentuh `backend/apps-script/**` **otomatis men-deploy backend ke Apps Script** lewat
+   workflow `Deploy Apps Script backend` (lihat §27 butir 1). Uji dulu; jangan pernah push
+   berkas `.gs` setengah jadi.
 4. **Satu submit = satu transaksi.** Jangan pernah membuat jalur tulis kedua tanpa `clientRef`.
 5. **Jangan buang baris lokal tanpa bukti hapus (tombstone)** — risiko kehilangan data lebih berat
    daripada risiko muncul kembali. (Pelajaran dari percobaan yang dibatalkan pada Batch 32.)
@@ -705,3 +707,83 @@ Checkpoint ini menyimpan hasil validasi aktual setelah pemulihan runtime Node.js
 - Git status, diff, whitespace checks, and untracked-file inventory remain
   pending until actual terminal output is available.
 - No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 27. Checkpoint: GO-LIVE v20261204a + Hardening Identitas Pasca-Create (2026-12-04)
+
+### Temuan P0 sebelum rilis (hampir mematikan produksi)
+
+- `index.html` memuat `js/config.js` lebih dulu dan `js/api.js` melempar error bila
+  `window.CashflowConfig` tidak ada, tetapi `js/config.js` **belum dilacak git**.
+  Push apa pun yang menyertakan `index.html` baru tanpa berkas itu akan mematikan aplikasi
+  produksi total (`js/config.js` 404 → `js/api.js` throw → tidak ada satu pun network call).
+  Berkas kini ter-commit. Gerbang baru `tools/cashflow-golive-preflight.mjs` (di workspace)
+  mendeteksi tepat kasus "berkas direferensikan `index.html` tetapi tidak dilacak git".
+
+### Rilis 1 — commit `2ff073c` (go-live v20261204a)
+
+- 17 berkas: `js/config.js` (baru), integritas antrean (`js/store.js`, `js/app.js`,
+  `js/api.js`), backend Apps Script, alat + dokumen staging, `test/core.test.mjs`.
+- Token aset `js/*` → `?v=20261204a`; service worker v3 (`CACHE_NAME cashflow-static-v3`,
+  `js/config.js` masuk daftar precache).
+- Bukti uji pada commit tersebut: core **20/20** · client-ref **11/11** ·
+  staging-provisioner **13/13** · suite browser inti **26/26** · e2e-smoke **8/8** ·
+  e2e-edit **9/9** (0 gagal).
+- Verifikasi live ke `https://bss-batara.github.io/cashflow-app/` : **11/11 lulus**
+  (token baru tersaji 200, penanda kode baru aktif, aksi `health` backend hidup).
+- Workflow untuk `2ff073c`: Validate ✅ · pages build and deployment ✅ ·
+  Deploy Apps Script backend ✅ · Build Android APK ✅.
+
+### Rilis 2 — hardening identitas pasca-create (v20261204b)
+
+Masalah nyata yang **dibuktikan** verifier baru `tests/browser/cashflow-create-identity-verify.mjs`
+(**3/9 lulus SEBELUM patch → 9/9 SESUDAH**):
+
+1. Baris lokal masih memakai id sementara `tx-…` sampai tarikan berikutnya. Bila tarikan
+   tepat setelah create gagal (jaringan putus/timeout), hapus & edit pada jendela itu
+   dianggap "belum pernah terkirim": hapus hanya berlaku lokal (server tetap `active`
+   sehingga baris **muncul kembali** pada tarikan berikutnya) dan edit **hilang diam-diam**.
+2. Hapus saat pengiriman create masih berjalan (klik cepat) menyisakan baris `active` di server.
+
+Perbaikan:
+
+- `js/app.js`: balasan `createTransaction`/`createInvestment` ditangkap; identitas server
+  langsung dipakai lewat `adoptAcknowledgedCreate_()`; bila baris lokal ternyata sudah
+  dihapus pengguna, void otomatis diantrekan supaya server ikut ter-void.
+- `js/store.js`: `adoptServerRecord_()` (transaksi & tabungan) + bukti hapus (tombstone)
+  kini juga menyaring baris **server** pada merge (transaksi & tabungan).
+- Token aset `js/*` → `?v=20261204b`; service worker v4 (`CACHE_NAME cashflow-static-v4`).
+- Verifier baru masuk gerbang inti (`tests/run-all.mjs` daftar `CORE`): **27/27 lulus**.
+
+### Fakta operasional baru yang WAJIB diketahui agen berikutnya
+
+1. **Backend Apps Script ter-deploy OTOMATIS**: setiap push ke `main` yang menyentuh
+   `backend/apps-script/**` menjalankan workflow `Deploy Apps Script backend`
+   (`clasp push --force` + `clasp deploy`) memakai secret repo yang **sudah terpasang**.
+   Jadi pernyataan lama "backend hanya di-deploy manual oleh pemilik" TIDAK lagi benar:
+   perubahan `.gs` langsung menjadi produksi. Deployment ID tetap sama sehingga URL `/exec`
+   tidak berubah, dan klien memakai URL itu dari `js/config.js`.
+2. **Bukti rilis live** diambil dengan Chrome headless ke URL Pages memakai
+   `tools/cashflow-live-verify.mjs` (workspace): memeriksa token aset, penanda kode baru
+   benar-benar aktif, dan aksi `health` backend — publik, tanpa token, tanpa menyentuh
+   data keuangan pengguna.
+3. **Sandbox DSH**: repo ini di `D:\` sehingga operasi tulis/Chrome/git/`node --check`
+   butuh mode `danger-full-access`. `node --test <berkas>` gagal `spawn EPERM` karena
+   sandbox menutup pipa stdio; jalankan berkas uji **langsung** (`node test/core.test.mjs`)
+   atau lewat runner browser `node tests/run-all.mjs --core`.
+4. **Jebakan exit code PowerShell**: `node test/core.test.mjs 2>&1 | ...` menghasilkan
+   exit 1 (artefak `NativeCommandError` dari stderr) padahal 20/20 lulus. Redirect stderr
+   ke berkas/null agar exit code jujur.
+5. **Suite browser memakai port CDP tetap**: satu sesi Chrome harus benar-benar ditutup
+   sebelum sesi berikutnya dibuka (atau pakai port berbeda), jika tidak skenario saling
+   mengotori lewat halaman/localStorage yang sama.
+
+### Sisa risiko (jujur, belum terverifikasi)
+
+- Uji di perangkat fisik Android/iPhone dengan akun nyata belum dilakukan
+  (APK debug sudah tersedia sebagai artifact workflow).
+- IPA iOS tetap butuh macOS + Xcode + akun Apple Developer; APK masih debug
+  (belum ditandatangani untuk Play Store).
+- Data duplikat lama dari insiden sebelum Batch 17 masih menunggu keputusan pemilik
+  (hanya boleh dibuatkan daftar kandidat non-destruktif).
+- Provisioning staging nyata (OAuth + resource Google terisolasi) belum pernah dijalankan;
+  hanya dry-run yang terverifikasi.
