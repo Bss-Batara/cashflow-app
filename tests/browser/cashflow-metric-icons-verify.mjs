@@ -23,6 +23,8 @@ import { join } from 'node:path';
 
 const PORT = Number(process.env.CF_CDP_PORT || 9715);
 const CHROME = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+/** Bisa diarahkan ke produksi: CF_URL=https://bss-batara.github.io/cashflow-app/ */
+const URL_TARGET = process.env.CF_URL || 'http://127.0.0.1:3000/';
 const SHOT_DIR = process.env.CF_SHOT_DIR || '';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -155,7 +157,7 @@ try {
   for (const vp of VP) {
     console.log(`--- ${vp.label} (${vp.w}x${vp.h}) ---`);
     await S.send('Emulation.setDeviceMetricsOverride', { width: vp.w, height: vp.h, deviceScaleFactor: 2, mobile: vp.label === 'mobile' });
-    await S.send('Page.navigate', { url: 'http://127.0.0.1:3000/' });
+    await S.send('Page.navigate', { url: URL_TARGET });
     await sleep(2800);
     // Pastikan panel Ringkasan aktif (overlay login bersifat position:fixed, jadi
     // geometri kartu di belakangnya tetap terukur apa adanya).
@@ -201,6 +203,62 @@ try {
     console.log(m.mojibakeHalaman.length
       ? `  [INFO] ${vp.label}: mojibake DI LUAR dua ikon ini (tidak diubah — di luar scope permintaan): ${m.mojibakeHalaman.join(', ')}`
       : `  [INFO] ${vp.label}: seluruh halaman bebas mojibake`);
+
+    /* F. IKON PANAH PADA UI KHUSUS MOBILE (header mobile + navigasi bawah) */
+    const nav = await S.evaluate(`
+      ${PROFIL}
+      const cek = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const svg = el.tagName.toLowerCase() === 'svg' ? el : el.querySelector('svg');
+        const cs = svg ? getComputedStyle(svg) : null;
+        const line = svg ? svg.querySelector('line') : null;
+        const rect = el.getBoundingClientRect();
+        return {
+          adaSvg: Boolean(svg),
+          teks: (el.textContent || '').trim(),
+          terlihat: rect.width > 0 && rect.height > 0,
+          tampil: getComputedStyle(el).display,
+          stroke: cs ? cs.stroke : '',
+          warna: cs ? cs.color : '',
+          y1: line ? Number(line.getAttribute('y1')) : NaN,
+          y2: line ? Number(line.getAttribute('y2')) : NaN
+        };
+      };
+      return {
+        headerKeluar: cek('.mobile-header .btn-rp-keluar'),
+        headerMasuk: cek('.mobile-header .btn-rp-masuk'),
+        navKeluar: cek('.mobile-nav-item[data-view="expenses"] svg'),
+        navMasuk: cek('.mobile-nav-item[data-view="income"] svg'),
+        wadahHeader: cek('.mobile-header'),
+        wadahNav: cek('.mobile-nav'),
+        desktopKeluar: cek('.desktop-header .btn-rp-keluar'),
+        desktopMasuk: cek('.desktop-header .btn-rp-masuk')
+      };
+    `);
+
+    if (vp.label === 'mobile') {
+      check('mobile: tombol header "Rp Keluar" memakai panah NAIK (putih, selaras desktop)',
+        Boolean(nav.headerKeluar) && nav.headerKeluar.adaSvg === true && nav.headerKeluar.y1 > nav.headerKeluar.y2 && /255, 255, 255/.test(nav.headerKeluar.stroke),
+        JSON.stringify(nav.headerKeluar));
+      check('mobile: tombol header "Rp Masuk" memakai panah TURUN (putih, selaras desktop)',
+        Boolean(nav.headerMasuk) && nav.headerMasuk.adaSvg === true && nav.headerMasuk.y1 < nav.headerMasuk.y2 && /255, 255, 255/.test(nav.headerMasuk.stroke),
+        JSON.stringify(nav.headerMasuk));
+      check('mobile: menu "Pengeluaran" = panah NAIK berwarna merah (#e11d48)',
+        Boolean(nav.navKeluar) && nav.navKeluar.adaSvg === true && nav.navKeluar.teks === '' && nav.navKeluar.y1 > nav.navKeluar.y2 && merah(warna(nav.navKeluar.stroke)),
+        JSON.stringify(nav.navKeluar));
+      check('mobile: menu "Pemasukan" = panah TURUN berwarna hijau (#059669)',
+        Boolean(nav.navMasuk) && nav.navMasuk.adaSvg === true && nav.navMasuk.teks === '' && nav.navMasuk.y1 < nav.navMasuk.y2 && hijau(warna(nav.navMasuk.stroke)),
+        JSON.stringify(nav.navMasuk));
+    } else {
+      check('desktop: UI khusus mobile TIDAK tampil (gaya desktop tidak berubah)',
+        Boolean(nav.wadahHeader) && nav.wadahHeader.tampil === 'none' && Boolean(nav.wadahNav) && nav.wadahNav.tampil === 'none',
+        JSON.stringify({ header: nav.wadahHeader && nav.wadahHeader.tampil, nav: nav.wadahNav && nav.wadahNav.tampil }));
+      check('desktop: tombol header "Rp Keluar" (naik) & "Rp Masuk" (turun) tetap putih seperti sebelumnya',
+        Boolean(nav.desktopKeluar) && nav.desktopKeluar.adaSvg === true && nav.desktopKeluar.y1 > nav.desktopKeluar.y2 && /255, 255, 255/.test(nav.desktopKeluar.stroke) &&
+        Boolean(nav.desktopMasuk) && nav.desktopMasuk.adaSvg === true && nav.desktopMasuk.y1 < nav.desktopMasuk.y2 && /255, 255, 255/.test(nav.desktopMasuk.stroke),
+        JSON.stringify({ keluar: nav.desktopKeluar && nav.desktopKeluar.stroke, masuk: nav.desktopMasuk && nav.desktopMasuk.stroke }));
+    }
 
     if (SHOT_DIR) {
       try {
