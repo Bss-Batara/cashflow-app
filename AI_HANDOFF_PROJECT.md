@@ -787,3 +787,72 @@ Perbaikan:
   (hanya boleh dibuatkan daftar kandidat non-destruktif).
 - Provisioning staging nyata (OAuth + resource Google terisolasi) belum pernah dijalankan;
   hanya dry-run yang terverifikasi.
+
+## 28. Checkpoint: P0 SINKRONISASI LINTAS PERANGKAT — data hanya ada di perangkat pencatat (2026-12-04)
+
+### Laporan pemilik
+
+"Dibuka di HP dan laptop dengan akun yang sama, data transaksinya berbeda. Data baru hanya
+muncul di perangkat yang mencatat; perangkat lain tidak menerima."
+
+### Akar masalah (dibuktikan dengan verifier, bukan dugaan)
+
+1. **Lima dari dua belas kategori pengeluaran di UI tidak punya padanan di server**:
+   'Lain-lain', 'Cicilan & Finansial', 'Belanja Pribadi & Fashion',
+   'Keluarga, Anak & Orang Tua', 'Sedekah, Zakat & Sosial'.
+   `js/api.js resolveCategoryId` MELEMPAR `Category not found for expense: <nama>`,
+   sehingga transaksi tidak pernah terkirim ke server.
+2. **Satu item membekukan seluruh antrean**: `processSyncQueue` memakai `break` untuk error
+   item apa pun, sehingga semua transaksi SESUDAHNYA di perangkat itu tidak pernah terkirim —
+   permanen, karena kategori itu tidak akan berubah dengan menunggu.
+3. **Baris ganda di perangkat pencatat** selama item tertahan: baris yang sama muncul dari
+   `extras` (item antrean) DAN `preservedLocalTransactions_` (salinan lokal).
+
+Kenapa verifier lama tidak menangkapnya: semua mock `listCategories` mengembalikan hanya
+'Gaji'/'Konsumsi' dan pengujian selalu memilih kategori itu. Mock harus memakai **daftar
+kategori ASLI + aturan `assertActiveCategory_`** — lihat verifier baru di bawah.
+
+### Perbaikan (commit `43d20a1`, token aset `?v=20261204d`)
+
+- `backend/apps-script/Categories.gs`: seed 5 kategori yang hilang (idempoten; dipanggil
+  `cashflowIssueToken_` pada setiap login, jadi akun lama ikut terisi pada login berikutnya).
+- `js/api.js`: alias untuk 5 kategori tersebut + `resolveCategoryId` **tidak pernah**
+  menggagalkan pengiriman transaksi (fallback ke kategori aktif pertama untuk tipe yang sama;
+  id-nya dijamin sah milik pengguna).
+- `js/app.js`: `break` HANYA untuk kegagalan jaringan; item gagal tetap tersimpan dan item
+  lain tetap diproses; penghitung "perlu tindakan" tampil pada indikator.
+- `js/store.js`: `dedupeById_` pada merge server⇄antrean (anti baris ganda).
+
+### Bukti
+
+- `test/category-contract.test.mjs` (baru): **3/4 → 4/4 lulus**; menjamin setiap kategori UI
+  punya `categoryId` server yang sah — mencegah bug ini terulang.
+- `tests/browser/cashflow-sync-convergence-verify.mjs` (baru, masuk daftar CORE):
+  **5/12 → 13/13 lulus**, termasuk "dua perangkat dengan akun sama melihat data yang SAMA".
+- Gerbang rilis: browser inti **29/29**, core 20/20, client-ref 11/11,
+  staging-provisioner 13/13, e2e-smoke 8/8, e2e-edit 9/9.
+- Live produksi: **16/16** pemeriksaan + 5 penanda kode rilis terdeteksi di GitHub Pages;
+  workflow `Deploy Apps Script backend` sukses (kategori baru ter-seed saat login berikutnya).
+
+### Cara membetulkan perangkat yang antreannya macet (untuk pemilik)
+
+1. Buka aplikasi di tiap perangkat (kode baru termuat otomatis; aset memakai token baru).
+2. **Keluar lalu masuk lagi sekali** di tiap perangkat — login men-seed 5 kategori baru di server.
+3. Antrean yang macet akan terkirim otomatis; indikator di Pengaturan berubah menjadi
+   "Semua Data Tersinkron". Tidak ada data hilang (item antrean tidak pernah dibuang).
+
+### Pelajaran operasional (WAJIB untuk agen berikutnya)
+
+1. **Mock yang terlalu ramah menyembunyikan bug produksi.** Mock `listCategories` dan aturan
+   kategori harus mencerminkan data/aturan server sebenarnya, bukan versi yang dimudahkan.
+2. **JANGAN menulis/mengedit berkas UTF-8 lewat PowerShell `Get-Content`/`Set-Content`.**
+   PowerShell 5.1 membaca UTF-8 tanpa BOM sebagai Windows-1252 → mojibake + BOM (pernah
+   merusak `index.html` lama dan `tests/run-all.mjs` pada sesi ini; keduanya diperbaiki).
+   Gunakan tool `write`/`edit`, atau skrip Node dengan `readFile(..., 'utf8')` +
+   `writeFile(..., 'utf8')`.
+3. **Jangan memakai `node -e` untuk teks ber-kutip** (kutip rusak, pernah terjadi lagi).
+   Tulis berkas skrip lebih dulu.
+4. **Satu sesi browser per skenario verifier** (port CDP berbeda; tutup sesi sebelum membuka
+   sesi berikutnya) supaya state/localStorage tidak saling mengotori.
+5. **`break` pada antrean adalah risiko macet permanen.** Hanya kegagalan jaringan yang boleh
+   menghentikan loop; kegagalan satu item harus diisolasi dan item tetap disimpan.
