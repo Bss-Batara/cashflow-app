@@ -856,3 +856,73 @@ kategori ASLI + aturan `assertActiveCategory_`** — lihat verifier baru di bawa
    sesi berikutnya) supaya state/localStorage tidak saling mengotori.
 5. **`break` pada antrean adalah risiko macet permanen.** Hanya kegagalan jaringan yang boleh
    menghentikan loop; kegagalan satu item harus diisolasi dan item tetap disimpan.
+
+## 29. Checkpoint: Hapus Tabungan Lintas Perangkat + Ikon Panah Mobile (2026-12-04)
+
+### Laporan pemilik
+
+- "Tabungan dibuat di HP muncul di laptop (dan sebaliknya), tetapi menghapus tabungan di satu
+  perangkat tidak menghilangkannya di perangkat lain."
+- "Ikon panah pemasukan/pengeluaran benar di desktop, salah di mobile."
+
+### Akar masalah 1 — hapus tabungan tidak tersinkron
+
+1. `syncInvestmentsFromApi_` menarik `listInvestments` TANPA `includeVoided`, padahal backend
+   MENANDAI baris yang dihapus sebagai `voided` (Investments.gs sudah mendukung `includeVoided`).
+   Akibatnya perangkat lain tidak pernah menerima bukti hapus, dan `preservedLocalInvestments_`
+   SELALU mempertahankan salinan lokal (tampil "pending") → tabungan yang sudah dihapus tetap
+   tampil. (Jalur transaksi sudah benar: includeVoided + tombstone.)
+2. `deleteInvestment` (UI) hanya mengirim void bila id BUKAN 'inv-…', tidak membatalkan create
+   yang masih menunggu di antrean, dan tidak mencatat tombstone → tabungan yang dibuat offline
+   lalu dihapus tetap terkirim ke server dan muncul kembali di semua perangkat.
+3. `ensureVoidedOnServer_` tidak mengenali baris server lewat `clientRef` (id lokal belum
+   sempat memakai identitas server).
+4. Snapshot awal `processSyncQueue` melempar keluar saat offline (unhandled rejection).
+
+### Akar masalah 2 — ikon panah di mobile
+
+- Tombol header mobile "Rp Keluar"/"Rp Masuk" tidak punya ikon sama sekali (desktop punya).
+- Ikon menu bawah "Pemasukan" memakai desain tray sendiri (bukan panah turun), dan kedua ikon
+  navigasi belum memakai warna jenis transaksi (abu-abu bawaan navigasi).
+
+### Perbaikan (commit `4dfe868`, token `?v=20261204e` untuk js/* DAN css/style.css)
+
+- `js/store.js`: tarik bukti hapus tabungan (`includeVoided`) + catat tombstone + saring baris
+  `voided`; `cancelPendingCreate(entityId, reason, kind)` mendukung jenis investment.
+- `js/app.js`: `deleteInvestment` mencatat tombstone, membatalkan create tertunda, dan mengirim
+  void ber-`clientRef`; `findServerRowForVoid_`/`ensureVoidedOnServer_` mengenali `clientRef`
+  dan memakai id server hasil pencarian; jalur hapus transaksi juga membawa `clientRef`;
+  snapshot server tidak lagi melempar keluar.
+- `index.html`: tombol header mobile memakai panah naik/turun yang sama dengan desktop; menu
+  bawah Pengeluaran = panah NAIK, Pemasukan = panah TURUN (geometri sama dengan kartu desktop).
+- `css/style.css`: warna panah navigasi mobile (merah/hijau) DI DALAM breakpoint mobile →
+  gaya desktop tidak berubah (diverifikasi pada 1280x900).
+
+### Bukti
+
+| Uji | Sebelum | Sesudah |
+|---|---|---|
+| `tests/browser/cashflow-savings-sync-verify.mjs` (baru, masuk CORE) | 11/16 | **16/16** |
+| `tests/browser/cashflow-metric-icons-verify.mjs` (diperluas) | 29/33 | **33/33** |
+| Browser inti (30 suite) | — | **30/30** |
+| core / client-ref / kontrak kategori / staging provisioner | — | 20/20 · 11/11 · 4/4 · 13/13 |
+| e2e-smoke / e2e-edit | — | 8/8 · 9/9 |
+| Verifikasi live produksi (umum) | — | **16/16** |
+| Verifikasi ikon LANGSUNG di produksi (`CF_URL=...`) | — | **33/33** |
+
+Skenario verifier tabungan: buat & lihat lintas perangkat · hapus dua arah (HP→laptop,
+laptop→HP) · tidak muncul kembali setelah refresh · tabungan lain tidak ikut terhapus ·
+tabungan yang dibuat offline lalu dihapus tidak pernah terkirim · tanpa duplikat.
+
+### Pelajaran operasional (tambahan untuk agen berikutnya)
+
+1. **Mock harus memakai id seperti produksi.** Mock ber-id `inv-srv-…` membuat penilaian salah:
+   produksi memakai UUID, sedangkan `deleteInvestment` lama memakai awalan `'inv-'` sebagai
+   penanda id lokal — id mock yang mirip id lokal menyembunyikan bug nyata.
+2. **Deteksi akhir baris harus DOMINAN, bukan `raw.includes('\r\n')`.** `index.html` memuat satu
+   baris CRLF di antara ratusan LF; deteksi naif menyimpulkan CRLF sehingga semua anchor gagal.
+3. **Blok pembantu tidak boleh diakhiri `return`** bila akan dirangkai (`MOCK(...) + BERSIHKAN +
+   TARIK`): kode setelah `return` tidak pernah jalan dan membuat hasil verifier menyesatkan.
+4. **Verifier yang diperbarui di workspace WAJIB disalin ulang ke repo sebelum gerbang
+   dijalankan** (pernah terjadi: suite di repo masih versi lama sehingga gerbang tidak menguji
+   pemeriksaan baru; sudah diperbaiki dengan commit `110781f`).
