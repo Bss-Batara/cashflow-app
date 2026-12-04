@@ -1101,10 +1101,27 @@ class FinApp {
     if (!confirm('Yakin ingin menghapus aset investasi ini dari portofolio?')) return;
 
     const current = window.financeStore.getInvestments().find(item => item.id === id);
+    // AUDIT: catat bukti hapus supaya salinan lokal tidak muncul kembali (selaras transaksi).
+    if (window.financeStore && typeof window.financeStore.recordVoided_ === 'function') {
+      window.financeStore.recordVoided_(current || { id: id });
+    }
     await window.financeStore.deleteInvestment(id);
 
-    if (current && !String(id).startsWith('inv-') && !String(id).startsWith('queue-')) {
-      window.financeStore.enqueueSync('investment', 'void', { id: id, version: current.version });
+    const adaCreateTertunda = window.financeStore.getSyncQueue().some(entry =>
+      entry.kind === 'investment' && entry.op === 'create' && String(entry.data && entry.data.id) === String(id)
+    );
+
+    if (adaCreateTertunda && typeof window.financeStore.cancelPendingCreate === 'function') {
+      // Belum pernah diakui server: BATALKAN create-nya supaya aset yang sudah dihapus tidak
+      // pernah terkirim (sebelumnya create tetap dikirim → aset muncul kembali di semua perangkat).
+      window.financeStore.cancelPendingCreate(id, 'Aset dihapus sebelum sinkronisasi create', 'investment');
+      this.updateSyncStatus();
+    } else if (current) {
+      window.financeStore.enqueueSync('investment', 'void', {
+        id: id,
+        version: current.version,
+        clientRef: current.clientRef || ''
+      });
       this.updateSyncStatus();
       await this.processSyncQueue();
 
@@ -1642,16 +1659,30 @@ class FinApp {
       const pendingInv = queue.filter(item => item.kind === 'investment' && item.op === 'create');
 
       // Jumlah yang masih perlu dikirim = (jumlah di antrean) - (jumlah di server).
+      /**
+       * Snapshot server untuk pencocokan idempoten. Kegagalan JARINGAN di sini tidak boleh
+       * melempar keluar processSyncQueue (dulu menjadi unhandled rejection saat offline):
+       * diperlakukan sebagai "belum ada data server", item tetap dicoba, dan antrean
+       * dipertahankan (item pertama yang gagal akan menghentikan loop pada cek jaringan).
+       */
       const serverTxRows = [];
       if (pendingTx.length) {
-        const snapshot = await api.get('listTransactions', { includeVoided: true });
-        serverTxRows.push(...(snapshot.items || []));
+        try {
+          const snapshot = await api.get('listTransactions', { includeVoided: true });
+          serverTxRows.push(...(snapshot.items || []));
+        } catch (error) {
+          this.lastSyncError = String((error && error.message) || 'gagal memuat snapshot server').slice(0, 120);
+        }
       }
 
       const serverInvRows = [];
       if (pendingInv.length) {
-        const snapshot = await api.get('listInvestments');
-        serverInvRows.push(...(snapshot.items || []));
+        try {
+          const snapshot = await api.get('listInvestments', { includeVoided: 'true' });
+          serverInvRows.push(...(snapshot.items || []));
+        } catch (error) {
+          this.lastSyncError = String((error && error.message) || 'gagal memuat snapshot server').slice(0, 120);
+        }
       }
 
       const sameTx = (row, data) =>
@@ -1734,7 +1765,7 @@ class FinApp {
             // Bila baris tidak ditemukan, jangan diam-diam menganggap sukses (record bisa
             // muncul kembali setelah refresh); helper mengecek ulang, dan melempar error
             // bila server belum memberi kepastian (item antrean tetap disimpan).
-            await this.ensureVoidedOnServer_('listTransactions', 'voidTransaction', 'transactionId', item.data.id);
+            await this.ensureVoidedOnServer_('listTransactions', 'voidTransaction', 'transactionId', item.data.id, item.data.clientRef);
           } else if (item.kind === 'investment' && item.op === 'create') {
             const refMatch = serverInvRows.some(row => row.clientRef && row.clientRef === (item.clientRef || item.id));
             const fallbackMatch = Number(item.attempts || 0) > 0 && serverInvRows.some(row => !row.clientRef && sameInv(row, item.data));
@@ -1761,7 +1792,7 @@ class FinApp {
             this.adoptAcknowledgedCreate_(store, 'investment', item, acknowledged);
           } else if (item.kind === 'investment' && item.op === 'void') {
             // Idem untuk tabungan/investasi: pastikan ter-void di server dulu.
-            await this.ensureVoidedOnServer_('listInvestments', 'voidInvestment', 'investmentId', item.data.id);
+            await this.ensureVoidedOnServer_('listInvestments', 'voidInvestment', 'investmentId', item.data.id, item.data.clientRef);
           }
 
           // Hapus dari antrean hanya setelah server memberi acknowledgement sukses.
@@ -2049,11 +2080,17 @@ class FinApp {
    * Cari baris di server (termasuk yang sudah voided) untuk memastikan status void.
    * Mengembalikan null bila baris benar-benar tidak ada di server.
    */
-  async findServerRowForVoid_(action, idField, id) {
+  async findServerRowForVoid_(action, idField, id, clientRef) {
     const api = window.CashflowApi;
     const result = await api.get(action, { includeVoided: 'true' });
     const items = (result && result.items) || [];
-    return items.find(row => String(row[idField]) === String(id)) || null;
+    const langsung = items.find(row => String(row[idField]) === String(id));
+    if (langsung) return langsung;
+    // Fallback: kenali baris server lewat clientRef, untuk id lokal ('tx-…'/'inv-…') yang
+    // belum sempat memakai identitas server (mis. tarikan setelah create gagal).
+    const ref = String(clientRef || '');
+    if (!ref) return null;
+    return items.find(row => String(row.clientRef || '') === ref) || null;
   }
 
   /**
@@ -2065,15 +2102,16 @@ class FinApp {
    *   yang perlu di-void. Kepastian ini penting: item antrean hanya boleh dihapus setelah
    *   status server jelas, agar record yang dihapus tidak muncul kembali setelah refresh.
    */
-  async ensureVoidedOnServer_(action, voidAction, idField, id) {
+  async ensureVoidedOnServer_(action, voidAction, idField, id, clientRef) {
     const api = window.CashflowApi;
-    let row = await this.findServerRowForVoid_(action, idField, id);
-    if (!row) row = await this.findServerRowForVoid_(action, idField, id); // hindari hasil pembacaan transien
+    let row = await this.findServerRowForVoid_(action, idField, id, clientRef);
+    if (!row) row = await this.findServerRowForVoid_(action, idField, id, clientRef); // hindari hasil pembacaan transien
     if (!row) return { ok: true, reason: 'not-found' };
     if (row.status === 'voided') return { ok: true, reason: 'already-voided' };
 
     const payload = {};
-    payload[idField] = id;
+    // Pakai id SERVER yang ditemukan (bisa berbeda dari id lokal bila cocok lewat clientRef).
+    payload[idField] = row[idField] || id;
     try {
       await api.post(voidAction, { ...payload, expectedVersion: row.version });
       return { ok: true, reason: 'voided' };
@@ -2103,7 +2141,7 @@ class FinApp {
     // Hanya record yang berasal dari server yang perlu di-void di server.
     const isRemote = current && !String(id).startsWith('tx-') && !String(id).startsWith('queue-');
     if (isRemote) {
-      window.financeStore.enqueueSync('transaction', 'void', { id: id, version: current.version });
+      window.financeStore.enqueueSync('transaction', 'void', { id: id, version: current.version, clientRef: current.clientRef || '' });
       this.updateSyncStatus();
       await this.processSyncQueue();
 

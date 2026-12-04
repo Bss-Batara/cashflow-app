@@ -15,7 +15,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=20261201a">
+  <link rel="stylesheet" href="css/style.css?v=20261204e">
   <link rel="stylesheet" href="css/login.css?v=20261128c">
 </head>
 <body>
@@ -210,9 +210,11 @@
         <div style="display: flex; gap: 6px; align-items: center;">
           <span class="sync-status" data-sync-dot role="status" aria-label="Status sinkronisasi" title="Status sinkronisasi"></span>
           <button class="btn btn-rp-keluar btn-sm" onclick="app.openTxModal('expense')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
             <span>Rp Keluar</span>
           </button>
           <button class="btn btn-rp-masuk btn-sm" onclick="app.openTxModal('income')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
             <span>Rp Masuk</span>
           </button>
           <button class="btn btn-rp-nabung btn-sm" onclick="app.openInvestModal()">
@@ -724,11 +726,11 @@
       <span>Beranda</span>
     </a>
     <a class="mobile-nav-item" data-view="expenses" onclick="app.navigateTo('expenses')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
       <span>Pengeluaran</span>
     </a>
     <a class="mobile-nav-item" data-view="income" onclick="app.navigateTo('income')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><polyline points="7 9 12 14 17 9"/><path d="M5 19h14"/><circle cx="12" cy="19" r="0.6"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
       <span>Pemasukan</span>
     </a>
     <a class="mobile-nav-item" data-view="portfolio" onclick="app.navigateTo('portfolio')">
@@ -889,14 +891,14 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/config.js?v=20261204d"></script>
-  <script src="js/api.js?v=20261204d"></script>
-  <script src="js/store.js?v=20261204d"></script>
-  <script src="js/charts.js?v=20261204d"></script>
-  <script src="js/auth.js?v=20261204d"></script>
-  <script src="js/date-range.js?v=20261204d"></script>
-  <script src="js/export-xlsx.js?v=20261204d"></script>
-  <script src="js/app.js?v=20261204d"></script>
+  <script src="js/config.js?v=20261204e"></script>
+  <script src="js/api.js?v=20261204e"></script>
+  <script src="js/store.js?v=20261204e"></script>
+  <script src="js/charts.js?v=20261204e"></script>
+  <script src="js/auth.js?v=20261204e"></script>
+  <script src="js/date-range.js?v=20261204e"></script>
+  <script src="js/export-xlsx.js?v=20261204e"></script>
+  <script src="js/app.js?v=20261204e"></script>
 
   <!-- SERVICE WORKER (PWA installable) -->
   <script>

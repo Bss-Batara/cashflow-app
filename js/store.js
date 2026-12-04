@@ -223,9 +223,10 @@ class FinanceStore {
    * Operasi dipindahkan ke daftar retired agar pembatalan tetap terlacak,
    * tetapi tidak boleh dikirim setelah pengguna menghapus transaksi offline.
    */
-  cancelPendingCreate(entityId, reason) {
+  cancelPendingCreate(entityId, reason, kind) {
+    const jenis = kind || 'transaction';
     const item = this.getSyncQueue().find(entry =>
-      entry.kind === 'transaction' &&
+      entry.kind === jenis &&
       entry.op === 'create' &&
       String(entry.data && entry.data.id) === String(entityId)
     );
@@ -1076,9 +1077,19 @@ window.financeStore = new FinanceStore();
   const localSyncFromApi = FinanceStore.prototype.syncFromApi;
 
   FinanceStore.prototype.syncInvestmentsFromApi_ = async function () {
-    const response = await window.CashflowApi.get('listInvestments');
+    /**
+     * AUDIT (P0 hapus tabungan lintas perangkat): bukti hapus dari server WAJIB ikut ditarik
+     * lewat includeVoided. Tanpa ini perangkat lain tidak pernah tahu aset sudah di-void,
+     * sehingga salinan lokalnya selalu dipertahankan (tampil "pending") — persis gejala
+     * "hapus tabungan di HP tidak hilang di laptop". Selaras dengan jalur transaksi.
+     */
+    const response = await window.CashflowApi.get('listInvestments', { includeVoided: 'true' });
+    (response.items || []).forEach(row => {
+      if (row && String(row.status || '') === 'voided') this.recordVoided_(row);
+    });
+    const itemsAktif = (response.items || []).filter(row => !row || String(row.status || '') !== 'voided');
     const deletedIds = new Set(this.getDeletedInvestmentIds ? this.getDeletedInvestmentIds() : []);
-    const investments = response.items
+    const investments = itemsAktif
       .filter(item => !deletedIds.has(item.investmentId))
       .map(item => {
         const name = String(item.name || '');

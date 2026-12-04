@@ -1581,6 +1581,10 @@ body.cf-authed .sync-status {
   .mobile-nav-item { flex: 1 1 0; min-width: 0; padding: 6px 2px; gap: 3px; }
   .mobile-nav-item span { font-size: 0.62rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .mobile-nav-item svg { width: 20px; height: 20px; }
+  /* Ikon panah navigasi bawah: Pengeluaran = panah NAIK merah, Pemasukan = panah TURUN hijau —
+     selaras kartu ringkasan desktop. Dibatasi breakpoint mobile; gaya desktop tidak berubah. */
+  .mobile-nav-item[data-view="expenses"] svg { color: var(--expense-color); }
+  .mobile-nav-item[data-view="income"] svg { color: var(--income-color); }
 }
 @media (max-width: 380px) {
   .mobile-nav-item span { font-size: 0.56rem; }
