@@ -15,7 +15,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=20261204e">
+  <link rel="stylesheet" href="css/style.css?v=20261204f">
   <link rel="stylesheet" href="css/login.css?v=20261128c">
 </head>
 <body>
@@ -252,7 +252,7 @@
         <!-- Mobile Sync Banner (Visible when running on server) -->
         <div id="mobile-sync-banner" class="card" style="display: none; align-items: center; justify-content: space-between; background: linear-gradient(135deg, #fff5f5 0%, #ffffff 100%); border: 1.5px dashed var(--border-color); padding: 12px 18px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 12px;">
-            <span style="font-size: 1.5rem;">ðŸ“±</span>
+            <span style="display: inline-flex; color: var(--primary);" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
             <div>
               <div class="font-bold text-sm" style="color: var(--text-dark-red);">Buka di Smartphone / HP Anda (Wi-Fi sama):</div>
               <div class="text-xs text-secondary">Ketik di browser HP: <a id="mobile-sync-link" href="#" target="_blank" class="font-bold text-primary" style="text-decoration: underline;"></a></div>
@@ -382,9 +382,12 @@
       <section id="view-expenses" class="view-panel">
         <div class="card" style="margin-bottom: 20px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
-            <div>
-              <div class="text-xs text-muted uppercase">Pengeluaran Hari Ini</div>
-              <div id="expense-today-sum" class="text-2xl font-bold text-expense">Rp 0</div>
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div>
+                <div class="text-xs text-muted uppercase">Pengeluaran Hari Ini</div>
+                <div id="expense-today-sum" class="text-2xl font-bold text-expense">Rp 0</div>
+              </div>
+              <div class="metric-icon-wrap" style="background: var(--expense-subtle); color: var(--expense-color);" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></div>
             </div>
             <div style="display: flex; gap: 8px;">
               <!-- Duplikat: kontrol utama Rp Keluar sudah ada (FAB / modal). Disembunyikan, handler tetap utuh. -->
@@ -437,7 +440,7 @@
           <div class="metric-card income">
             <div class="metric-top">
               <span class="metric-label">Total Pemasukan</span>
-              <div class="metric-icon-wrap">ðŸ’°</div>
+              <div class="metric-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg></div>
             </div>
             <div id="income-total-val" class="metric-value text-income">Rp 0</div>
           </div>
@@ -663,7 +666,7 @@
             </div>
           </div>
           <p class="text-sm" style="margin-bottom: 10px;">
-            Masuk sebagai <strong id="cf-session-user">â€”</strong>
+            Masuk sebagai <strong id="cf-session-user">&mdash;</strong>
           </p>
           <p class="text-sm text-secondary" style="margin-bottom: 14px;">
             <strong>Keuangan yang Sehat di Mulai dari Kesadaran !</strong><br>
@@ -772,7 +775,7 @@
             <button type="button" class="quick-chip" onclick="app.addAmount(25000)">+25rb</button>
             <button type="button" class="quick-chip" onclick="app.addAmount(50000)">+50rb</button>
             <button type="button" class="quick-chip" onclick="app.addAmount(100000)">+100rb</button>
-            <button type="button" class="quick-chip quick-chip-clear" onclick="app.clearAmount()" title="Hapus / Reset">âœ•</button>
+            <button type="button" class="quick-chip quick-chip-clear" onclick="app.clearAmount()" title="Hapus / Reset" aria-label="Hapus nominal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
         </div>
 
@@ -863,7 +866,7 @@
             <button type="button" class="quick-chip" onclick="app.addInvestAmount(25000)">+25rb</button>
             <button type="button" class="quick-chip" onclick="app.addInvestAmount(50000)">+50rb</button>
             <button type="button" class="quick-chip" onclick="app.addInvestAmount(100000)">+100rb</button>
-            <button type="button" class="quick-chip quick-chip-clear" onclick="app.clearInvestAmount()" title="Hapus / Reset">âœ•</button>
+            <button type="button" class="quick-chip quick-chip-clear" onclick="app.clearInvestAmount()" title="Hapus / Reset" aria-label="Hapus nominal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
         </div>
 
@@ -891,14 +894,14 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/config.js?v=20261204e"></script>
-  <script src="js/api.js?v=20261204e"></script>
-  <script src="js/store.js?v=20261204e"></script>
-  <script src="js/charts.js?v=20261204e"></script>
-  <script src="js/auth.js?v=20261204e"></script>
-  <script src="js/date-range.js?v=20261204e"></script>
-  <script src="js/export-xlsx.js?v=20261204e"></script>
-  <script src="js/app.js?v=20261204e"></script>
+  <script src="js/config.js?v=20261204f"></script>
+  <script src="js/api.js?v=20261204f"></script>
+  <script src="js/store.js?v=20261204f"></script>
+  <script src="js/charts.js?v=20261204f"></script>
+  <script src="js/auth.js?v=20261204f"></script>
+  <script src="js/date-range.js?v=20261204f"></script>
+  <script src="js/export-xlsx.js?v=20261204f"></script>
+  <script src="js/app.js?v=20261204f"></script>
 
   <!-- SERVICE WORKER (PWA installable) -->
   <script>

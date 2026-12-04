@@ -59,31 +59,6 @@ const CATEGORY_COLORS = {
   'Obligasi': '#059669'
 };
 
-const CATEGORY_ICONS = {
-  'Dana Darurat': '🛡️',
-  'Makanan & Minuman': '🍔',
-  'Transportasi & Bensin': '🛵',
-  'Kebutuhan Harian & Dapur': '🛒',
-  'Tagihan, Listrik & WiFi': '⚡',
-  'Belanja Pribadi & Fashion': '🛍️',
-  'Hiburan, Hobi & Liburan': '🎬',
-  'Kesehatan & Medis': '💊',
-  'Pendidikan & Kursus': '📚',
-  'Keluarga, Anak & Orang Tua': '👨‍👩‍👧',
-  'Sedekah, Zakat & Sosial': '🤲',
-  'Cicilan & Finansial': '💳',
-  'Lain-lain': '📦',
-
-  // Income Icons
-  'Gaji Pokok': '💼',
-  'Freelance & Side Job': '💻',
-  'Hasil Usaha / Bisnis': '🏢',
-  'Dividen & Return Investasi': '📈',
-  'Bonus, Komisi & THR': '🎁',
-  'Penjualan Aset / Barang': '🏷️',
-  'Hadiah & Uang Masuk Lain': '✨'
-};
-
 /** Escape teks sebelum masuk ke innerHTML (anti DOM XSS). */
 function escapeHtml(value) {
   return String(value === null || value === undefined ? '' : value)
@@ -1530,14 +1505,22 @@ class FinApp {
 
   renderTransactionItem(tx, showDelete = false) {
     const isInc = tx.type === 'income';
-    const icon = CATEGORY_ICONS[tx.category] || (isInc ? '💰' : '💸');
+    /**
+     * Ikon mengikuti JENIS transaksi, bukan emoji kategori: panah TURUN hijau untuk pemasukan
+     * dan panah NAIK merah untuk pengeluaran — selaras kartu ringkasan dan tahan terhadap
+     * masalah encoding (SVG ditulis sebagai ASCII murni). Kategori tetap tampil sebagai badge
+     * di bawah judul, jadi tidak ada informasi yang hilang.
+     */
+    const icon = isInc
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>'
+      : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
     const amountColor = isInc ? 'text-income' : 'text-expense';
     const sign = isInc ? '+' : '-';
 
     return `
       <div class="tx-item">
         <div class="tx-left">
-          <div class="tx-icon-circle" style="background: ${isInc ? 'var(--income-subtle)' : 'var(--expense-subtle)'}">
+          <div class="tx-icon-circle ${isInc ? 'is-income' : 'is-expense'}" style="background: ${isInc ? 'var(--income-subtle)' : 'var(--expense-subtle)'}">
             ${icon}
           </div>
           <div class="tx-details">

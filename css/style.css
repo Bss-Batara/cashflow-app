@@ -736,6 +736,11 @@ body {
   border: 1px solid rgba(190, 18, 60, 0.1);
 }
 
+/* Ikon panah daftar transaksi mengikuti jenis transaksi (selaras kartu ringkasan):
+   pemasukan = panah turun hijau, pengeluaran = panah naik merah. */
+.tx-icon-circle.is-income { color: var(--income-color); }
+.tx-icon-circle.is-expense { color: var(--expense-color); }
+
 .tx-details {
   display: flex;
   flex-direction: column;
