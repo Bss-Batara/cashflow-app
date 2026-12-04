@@ -433,7 +433,7 @@
     const testButton = document.getElementById('cf-test-conn');
     if (testButton) {
       testButton.addEventListener('click', async function () {
-        setError('Menghubungi server�');
+        setError('Menghubungi server...');
         try {
           const info = await window.CashflowApi.get('health');
           setError('');

@@ -147,6 +147,41 @@ const bukaSesi = async (lebar, tinggi, mobile) => {
 const sesi = [];
 const buka = async (l, t, m) => { const s = await bukaSesi(l, t, m); sesi.push(s); return s; };
 
+/* ---------------------------------------------------------------------------
+   PEMERIKSAAN ASET (statis): tidak ada mojibake / U+FFFD di berkas yang disajikan.
+   Menangkap karakter rusak yang hanya muncul pada keadaan tertentu (mis. pesan
+   "Menghubungi server..." yang hanya tampil sesaat setelah tombol Tes Koneksi diklik).
+   --------------------------------------------------------------------------- */
+const ASET = ['index.html', 'js/config.js', 'js/api.js', 'js/store.js', 'js/charts.js', 'js/auth.js',
+  'js/date-range.js', 'js/export-xlsx.js', 'js/app.js', 'css/style.css', 'css/login.css', 'sw.js'];
+const POLA_RUSAK = /[\u00e2\u20ac\u201c\u201d\u2020\u2021\u0153\u0152]|[\u00f0\u0178]|[\u00c3][\u00a2\u00a9\u00a8]|\uFFFD/;
+
+try {
+  const dasar = new URL('.', URL_TARGET);
+  const temuan = {};
+  for (const nama of ASET) {
+    const url = new URL(nama, dasar).href;
+    try {
+      const teks = await (await fetch(url, { cache: 'no-store' })).text();
+      const cocok = teks.match(POLA_RUSAK);
+      if (cocok) {
+        const posisi = teks.indexOf(cocok[0]);
+        temuan[nama] = {
+          karakter: cocok[0],
+          titik: 'U+' + cocok[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0'),
+          konteks: teks.slice(Math.max(0, posisi - 45), posisi + 25).replace(/\s+/g, ' ')
+        };
+      }
+    } catch (error) {
+      temuan[nama] = { error: String(error.message) };
+    }
+  }
+  check('aset yang disajikan bebas mojibake & U+FFFD (semua js/css/html/sw)',
+    Object.keys(temuan).length === 0, JSON.stringify(temuan));
+} catch (error) {
+  check('pemeriksaan aset statis berjalan', false, error.message);
+}
+
 const MERAH = (c) => c && c.r > 180 && c.g < 90 && c.b < 120;
 const HIJAU = (c) => c && c.g > 120 && c.r < 90;
 /** Parser warna sisi Node (untuk memeriksa nilai computed style yang dikirim dari browser). */

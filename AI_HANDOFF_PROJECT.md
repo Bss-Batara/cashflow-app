@@ -926,3 +926,74 @@ tabungan yang dibuat offline lalu dihapus tidak pernah terkirim · tanpa duplika
 4. **Verifier yang diperbarui di workspace WAJIB disalin ulang ke repo sebelum gerbang
    dijalankan** (pernah terjadi: suite di repo masih versi lama sehingga gerbang tidak menguji
    pemeriksaan baru; sudah diperbaiki dengan commit `110781f`).
+
+## 30. Checkpoint: Mojibake/Encoding & Ikon Jenis Transaksi (2026-12-04)
+
+### Laporan pemilik
+
+- Karakter rusak di sekitar tombol nominal cepat (`+000`, `+10rb`, `+25rb`, `+50rb`, `+100rb`).
+- Karakter rusak di sekitar nominal transaksi.
+- Ikon pemasukan/pengeluaran belum konsisten di mobile & desktop.
+
+### Akar masalah (diukur verifier: 0/10 -> 32/33 -> 33/33)
+
+1. **Double encoding (Windows-1252 ⇄ UTF-8).** `index.html` pernah disimpan sebagai
+   Windows-1252 sehingga byte UTF-8 dibaca ulang dan rusak permanen. Lima titik:
+   | Baris | Byte rusak | Seharusnya | Dampak ke pengguna |
+   |---|---|---|---|
+   | 255 | `C3 B0 C5 B8 E2 80 9C C2 B1` (`ðŸ“±`) | emoji ponsel | banner "Buka di Smartphone" |
+   | 440 | `C3 B0 C5 B8 E2 80 99 C2 B0` (`ðŸ’°`) | emoji uang | **tepat di samping nominal** kartu Pemasukan |
+   | 666 | `C3 A2 E2 82 AC E2 80 9D` (`â€”`) | em dash | baris "Masuk sebagai ..." |
+   | 775, 866 | `C3 A2 C5 93 E2 80 A2` (`âœ•`) | tanda silang | **tepat di samping tombol nominal cepat** (modal transaksi & tabungan) |
+2. **`js/auth.js:436` memuat U+FFFD** (`EF BF BD`) pada pesan "Menghubungi server…" — karakter
+   aslinya sudah hilang permanen (bukan double encoding), tampil saat tombol "Tes Koneksi
+   Server" diklik.
+3. **Ikon daftar transaksi memakai emoji kategori**, bukan arah jenis transaksi, sehingga tidak
+   konsisten dengan kartu ringkasan.
+
+### Perbaikan (commit `dc24b21`, lalu `js/auth.js`; token aset `?v=20261204g`)
+
+- Semua karakter rusak diganti **SVG inline / entitas HTML (ASCII murni)** sehingga tidak dapat
+  rusak lagi oleh masalah encoding: ikon ponsel, panah turun pada kartu Pemasukan, ikon silang
+  pada tombol hapus nominal, `&mdash;` untuk em dash, dan teks `...` untuk pesan auth.
+- Kartu halaman **Pengeluaran** yang sebelumnya tanpa ikon kini memakai panah NAIK merah
+  (`.metric-icon-wrap`, selaras halaman Pemasukan).
+- **Daftar transaksi** memakai panah jenis transaksi: pemasukan = panah turun hijau,
+  pengeluaran = panah naik merah (`.tx-icon-circle.is-income/.is-expense`). Kategori tetap
+  tampil sebagai badge sehingga tidak ada informasi yang hilang. Peta `CATEGORY_ICONS` dihapus
+  karena tidak lagi dipakai.
+
+### Bukti
+
+| Uji | Sebelum | Sesudah |
+|---|---|---|
+| `tests/browser/cashflow-encoding-icons-verify.mjs` (baru, masuk CORE) | **0/10** | **33/33** |
+| Browser inti (31 suite) | 30/30 | **31/31** |
+| core / client-ref / kontrak kategori / staging provisioner | — | 20/20 · 11/11 · 4/4 · 13/13 |
+| e2e-smoke / e2e-edit | — | 8/8 · 9/9 |
+| Verifikasi live produksi (umum) | — | **16/16** |
+| Verifikasi encoding+ikon LANGSUNG di produksi | — | **32/32** |
+
+Cakupan verifier: mojibake di seluruh teks halaman+modal, **pemeriksaan aset statis** (semua
+js/css/html/sw bebas mojibake & U+FFFD — inilah yang menemukan bug `auth.js`), label **dan
+fungsi** tombol nominal cepat (`+10rb/+25rb/+50rb/+100rb/+000`/hapus), format Rupiah
+(`Rp 100.000`), ikon kartu ringkasan, kartu halaman Pemasukan & Pengeluaran, daftar transaksi,
+serta pembuatan transaksi — diukur pada desktop 1280x900 dan mobile 390x844.
+
+### Bukti visual (sebelum/sesudah)
+
+`tools/shots-banding/banding-*.png` (kiri = sebelum, kanan = sesudah) untuk 8 pasangan
+(ringkasan/modal/pemasukan/pengeluaran × desktop/mobile). Geometri modal **tidak** mengalami
+regresi: desktop 500x568 → 500x569 px, mobile 366x607 → 366x608 px, tombol hapus nominal
+50x31 → 38x32 px, `overflow = false` pada kedua viewport.
+
+### Pelajaran operasional (tambahan)
+
+1. **Periksa berkas yang DISAJIKAN, bukan hanya DOM.** Bug `auth.js` hanya muncul pada keadaan
+   tertentu (setelah tombol diklik), jadi verifier berbasis DOM melewatkannya; pemindaian aset
+   statis menangkapnya. Selalu sertakan pemeriksaan byte/karakter pada aset yang disajikan.
+2. **Jangan pernah menyimpan berkas web dengan `Get-Content`/`Set-Content` PowerShell** (lihat
+   §28 butir 2). Seluruh perbaikan encoding di repo ini memakai skrip Node dengan
+   `readFile/writeFile(..., 'utf8')`.
+3. **U+FFFD (`EF BF BD`) berbeda dari mojibake ganda.** U+FFFD = karakter sudah hilang permanen;
+   mojibake = byte UTF-8 yang dibaca ulang. Keduanya harus dicari terpisah.
