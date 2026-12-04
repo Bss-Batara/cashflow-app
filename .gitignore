@@ -11,3 +11,4 @@ node_modules/
 
 # Keluaran uji (artefak sementara, bukan bagian aplikasi)
 .release/
+.staging/

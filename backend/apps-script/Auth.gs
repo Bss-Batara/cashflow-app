@@ -45,8 +45,11 @@ function configureAllowedUsers(emails) {
  * Configures the approved test account for manual Apps Script verification.
  * This is an administrator-only setup helper, not a production endpoint.
  */
-function setupCashflowTestAllowlist() {
-  return configureAllowedUsers(['bssbatara@gmail.com']);
+function setupCashflowTestAllowlist(emails) {
+  if (!Array.isArray(emails) || emails.length === 0) {
+    throw new Error('Pass an explicit dummy staging email allowlist.');
+  }
+  return configureAllowedUsers(emails);
 }
 
 function readCashflowAllowlist_() {
@@ -156,9 +159,9 @@ function verifyAuthenticationConfiguration() {
   const allowlistDiagnostic = diagnoseCashflowAllowlist();
 
   return {
-    executeAs: 'USER_ACCESSING',
-    access: 'ANYONE_LOGGED_IN',
-    anonymousAccess: false,
+    executeAs: 'USER_DEPLOYING',
+    access: 'ANYONE_ANONYMOUS',
+    anonymousAccess: true,
     propertyKey: allowlistDiagnostic.propertyKey,
     propertyExists: allowlistDiagnostic.propertyExists,
     parsesCorrectly: allowlistDiagnostic.parsesCorrectly,
@@ -563,7 +566,11 @@ function changeCashflowPassword(token, currentPassword, newPassword) {
 
 var CASHFLOW_RESET_PROPERTY = 'CASHFLOW_RESET_TOKENS_V1';
 var CASHFLOW_RESET_TTL_MS = 15 * 60 * 1000;
-var CASHFLOW_APP_URL = 'https://bss-batara.github.io/cashflow-app/';
+var CASHFLOW_DEFAULT_APP_URL = 'https://bss-batara.github.io/cashflow-app/';
+
+function getCashflowAppUrl_() {
+  return String(PropertiesService.getScriptProperties().getProperty('CASHFLOW_APP_URL_V1') || CASHFLOW_DEFAULT_APP_URL).trim();
+}
 
 function readCashflowResetTokens_() {
   var raw = PropertiesService.getScriptProperties().getProperty(CASHFLOW_RESET_PROPERTY);
@@ -623,7 +630,7 @@ function forgotCashflowPassword(input) {
   };
   writeCashflowResetTokens_(tokens);
 
-  var link = CASHFLOW_APP_URL + '?reset_token=' + token;
+  var link = getCashflowAppUrl_() + '?reset_token=' + token;
   var body = [
     'Halo ' + user.username + ',',
     '',
@@ -704,8 +711,9 @@ function resetCashflowPassword(input) {
  * Utilitas admin: jalankan fungsi ini dari editor Apps Script untuk memicu
  * permintaan izin script.send_mail sekaligus menguji pengiriman email.
  */
-function kirimTesEmailCashflow() {
-  var tujuan = 'bssbatara@gmail.com';
+function kirimTesEmailCashflow(tujuan) {
+  tujuan = String(tujuan || '').trim().toLowerCase();
+  if (!isEmail_(tujuan)) throw new Error('Pass an explicit test recipient email address.');
   MailApp.sendEmail({
     to: tujuan,
     subject: 'Tes Email CashFlow',

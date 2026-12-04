@@ -1692,7 +1692,7 @@ class FinApp {
             continue;
           }
 
-          if (row && row.status !== 'void') {
+          if (row && row.status !== 'voided') {
             const wantedCategory = await api.resolveCategoryId(item.data.category, item.data.type);
             const sameValues =
               String(row.type || '') === String(item.data.type || '') &&
@@ -2004,7 +2004,7 @@ class FinApp {
     let row = await this.findServerRowForVoid_(action, idField, id);
     if (!row) row = await this.findServerRowForVoid_(action, idField, id); // hindari hasil pembacaan transien
     if (!row) return { ok: true, reason: 'not-found' };
-    if (row.status === 'void') return { ok: true, reason: 'already-voided' };
+    if (row.status === 'voided') return { ok: true, reason: 'already-voided' };
 
     const payload = {};
     payload[idField] = id;
@@ -2050,6 +2050,10 @@ class FinApp {
         this.render();
         return;
       }
+    } else if (current && window.financeStore && typeof window.financeStore.cancelPendingCreate === 'function') {
+      // Transaksi offline yang belum pernah diakui server harus dibatalkan,
+      // bukan dibiarkan sebagai create yang nanti muncul kembali saat online.
+      window.financeStore.cancelPendingCreate(id, 'Transaksi dihapus sebelum sinkronisasi create');
     }
 
     this.showToast('Transaksi dihapus');
@@ -2198,6 +2202,7 @@ class FinApp {
 
     if (!amount || amount <= 0 || !title) {
       alert('Mohon isi nominal dan keterangan transaksi dengan benar.');
+      release();
       return;
     }
 
@@ -2400,8 +2405,10 @@ class FinApp {
   }
 
   saveBudgetSettings() {
-    const daily = parseFloat(document.getElementById('setting-daily-budget').value) || 200000;
-    const monthly = parseFloat(document.getElementById('setting-monthly-budget').value) || 5000000;
+    const dailyValue = parseFloat(document.getElementById('setting-daily-budget').value);
+    const monthlyValue = parseFloat(document.getElementById('setting-monthly-budget').value);
+    const daily = Number.isFinite(dailyValue) && dailyValue >= 0 ? dailyValue : 200000;
+    const monthly = Number.isFinite(monthlyValue) && monthlyValue >= 0 ? monthlyValue : 5000000;
     const current = window.financeStore.getSettings();
 
     window.financeStore.saveSettings({

@@ -1,12 +1,13 @@
 /**
  * Cashflow database foundation configuration.
  *
- * Deployment requirement:
- * - Execute as: user accessing the web app
- * - Access: logged-in Google users only
- * - Anonymous access: disabled
+ * Deployment requirement for the active custom-auth architecture:
+ * - Execute as: user deploying the web app
+ * - Access: anyone anonymous at the transport layer
+ * - Login/register are public entry points; protected actions require a
+ *   valid session token or an explicitly allowlisted Google identity.
  *
- * The manifest's webapp block documents the intended deployment configuration.
+ * The manifest's webapp block documents this deployment configuration.
  * No doGet/doPost handler is included in this foundation release.
  */
 /**

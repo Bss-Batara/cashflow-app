@@ -47,7 +47,7 @@ function createStore() {
     decodeURIComponent
   });
   vm.runInContext(storeSource, context, { filename: 'store.js' });
-  return { store: window.financeStore, window };
+  return { store: window.financeStore, window, localStorage };
 }
 
 test('transaksi disimpan dan dibaca kembali apa adanya', () => {
@@ -188,6 +188,88 @@ test('restore invalid tidak mengubah data', () => {
   assert.equal(store.getTransactions()[0].id, 'aman');
 });
 
+test('restore gagal saat penyimpanan parsial dan mengembalikan data lama', () => {
+  const { store, localStorage } = createStore();
+  store.saveTransactions([
+    { id: 'aman', type: 'income', title: 'Aman', amount: 5, category: 'Gaji', date: '2026-10-01' }
+  ]);
+  store.saveInvestments([
+    { id: 'inv-aman', name: 'Dana Lama', category: 'Dana Darurat', buyPrice: 7, currentPrice: 8,
+      units: 1, unitName: 'rupiah', unitMultiplier: 1, dateBought: '2026-10-01', notes: '', status: 'active' }
+  ]);
+  store.saveSettings({ dailyBudget: 123, monthlyBudget: 456, currency: 'IDR', theme: 'dark' });
+  store.enqueueSync('transaction', 'create', {
+    id: 'pending-aman', type: 'expense', title: 'Pending Lama', amount: 3, date: '2026-10-01'
+  });
+  const beforeTransactions = store.getTransactions();
+  const beforeInvestments = store.getInvestments();
+  const beforeSettings = store.getSettings();
+  const beforeQueue = store.getSyncQueue();
+  const originalSetItem = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    // Fail only while writing the incoming restore payload. Rollback writes of
+    // the original investment snapshot must remain possible.
+    if (key === 'finflow_investments_v1' && String(value).includes('inv-baru')) throw new Error('quota');
+    return originalSetItem(key, value);
+  };
+
+  const result = store.restoreBackup(JSON.stringify({
+    app: 'cashflow', version: 2,
+    transactions: [{ id: 'baru', type: 'expense', title: 'Baru', amount: 20, category: 'Makanan', date: '2026-11-01' }],
+    investments: [{ id: 'inv-baru', name: 'Dana Baru', buyPrice: 10, currentPrice: 10 }],
+    settings: { dailyBudget: 999, monthlyBudget: 888, currency: 'IDR', theme: 'light' }
+  }));
+
+  assert.equal(result.success, false);
+  assert.deepEqual(store.getTransactions(), beforeTransactions);
+  assert.deepEqual(store.getInvestments(), beforeInvestments);
+  assert.deepEqual(store.getSettings(), beforeSettings);
+  assert.deepEqual(store.getSyncQueue(), beforeQueue);
+  assert.equal(store.getTransactions().some(item => item.id === 'baru'), false);
+  assert.equal(store.getInvestments().some(item => item.id === 'inv-baru'), false);
+});
+
+test('restore gagal saat settings tidak dapat diverifikasi dan mengembalikan semua state', () => {
+  const { store, localStorage } = createStore();
+  store.saveTransactions([
+    { id: 'aman', type: 'income', title: 'Aman', amount: 5, category: 'Gaji', date: '2026-10-01' }
+  ]);
+  store.saveInvestments([
+    { id: 'inv-aman', name: 'Dana Lama', category: 'Dana Darurat', buyPrice: 7, currentPrice: 8,
+      units: 1, unitName: 'rupiah', unitMultiplier: 1, dateBought: '2026-10-01', notes: '', status: 'active' }
+  ]);
+  store.saveSettings({ dailyBudget: 123, monthlyBudget: 456, currency: 'IDR', theme: 'dark' });
+  store.enqueueSync('transaction', 'create', {
+    id: 'pending-aman', type: 'expense', title: 'Pending Lama', amount: 3, date: '2026-10-01'
+  });
+  const beforeTransactions = store.getTransactions();
+  const beforeInvestments = store.getInvestments();
+  const beforeSettings = store.getSettings();
+  const beforeQueue = store.getSyncQueue();
+  const originalSetItem = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    // Simulate a silent settings write failure: the storage accepts the call but
+    // does not persist the incoming value.
+    if (key === 'finflow_settings_v1' && String(value).includes('"dailyBudget":999')) return;
+    return originalSetItem(key, value);
+  };
+
+  const result = store.restoreBackup(JSON.stringify({
+    app: 'cashflow', version: 2,
+    transactions: [{ id: 'baru', type: 'expense', title: 'Baru', amount: 20, category: 'Makanan', date: '2026-11-01' }],
+    investments: [{ id: 'inv-baru', name: 'Dana Baru', buyPrice: 10, currentPrice: 10 }],
+    settings: { dailyBudget: 999, monthlyBudget: 888, currency: 'IDR', theme: 'light' }
+  }));
+
+  assert.equal(result.success, false);
+  assert.deepEqual(store.getTransactions(), beforeTransactions);
+  assert.deepEqual(store.getInvestments(), beforeInvestments);
+  assert.deepEqual(store.getSettings(), beforeSettings);
+  assert.deepEqual(store.getSyncQueue(), beforeQueue);
+  assert.equal(store.getTransactions().some(item => item.id === 'baru'), false);
+  assert.equal(store.getInvestments().some(item => item.id === 'inv-baru'), false);
+});
+
 test('metrik harian menghitung pengeluaran tanggal tertentu', () => {
   const { store } = createStore();
   store.saveSettings({ dailyBudget: 100000 });
@@ -242,4 +324,58 @@ test('clientRef stabil dan attempts bertambah saat retry', () => {
   const after = store.getSyncQueue()[0];
   assert.equal(after.clientRef, first);
   assert.equal(after.attempts, 1);
+});
+
+test('antrean menggabungkan update berulang dan mencegah void duplikat', () => {
+  const { store } = createStore();
+  const first = store.enqueueSync('transaction', 'update', {
+    id: 'srv-1', version: 1, title: 'Lama', amount: 10, date: '2026-11-27'
+  });
+  const latest = store.enqueueSync('transaction', 'update', {
+    id: 'srv-1', version: 1, title: 'Terbaru', amount: 20, date: '2026-11-27'
+  });
+  assert.notEqual(latest.id, first.id);
+  assert.equal(store.getSyncQueue().filter(item => item.op === 'update').length, 1);
+  assert.equal(store.getSyncQueue()[0].data.title, 'Terbaru');
+
+  const void1 = store.enqueueSync('transaction', 'void', { id: 'srv-1', version: 1 });
+  const void2 = store.enqueueSync('transaction', 'void', { id: 'srv-1', version: 1 });
+  assert.equal(void2.id, void1.id);
+  assert.equal(store.getSyncQueue().filter(item => item.op === 'void').length, 1);
+});
+
+test('create offline yang dihapus dibatalkan dan tidak dikirim ulang', () => {
+  const { store, localStorage } = createStore();
+  store.enqueueSync('transaction', 'create', {
+    id: 'tx-cancelled', title: 'Tidak jadi', amount: 25, date: '2026-11-27'
+  });
+  const cancelled = store.cancelPendingCreate('tx-cancelled');
+  assert.ok(cancelled);
+  assert.equal(store.getSyncQueue().length, 0);
+  const retired = JSON.parse(localStorage.getItem('cf.syncRetired.v1') || '[]');
+  assert.equal(retired.at(-1).data.id, 'tx-cancelled');
+});
+
+test('snapshot server yang lebih lama tidak menimpa hasil sinkronisasi terbaru', async () => {
+  const { store, window } = createStore();
+  let calls = 0;
+  const deferred = [];
+  window.CashflowApi = {
+    enabled: () => true,
+    getToken: () => 'session-token',
+    get: async (action) => {
+      if (action === 'listCategories') return { items: [] };
+      const index = calls++;
+      return new Promise(resolve => deferred[index] = resolve);
+    }
+  };
+
+  const older = store.syncFromApi();
+  const newer = store.syncFromApi();
+  deferred[1]({ items: [{ transactionId: 'new', title: 'Terbaru', type: 'income', amountMinor: 2, transactionDate: '2026-11-27' }] });
+  await newer;
+  deferred[0]({ items: [{ transactionId: 'old', title: 'Lama', type: 'income', amountMinor: 1, transactionDate: '2026-11-27' }] });
+  await older;
+
+  assert.deepEqual(store.getTransactions().map(row => row.id), ['new']);
 });

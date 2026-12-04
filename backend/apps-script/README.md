@@ -41,7 +41,7 @@ initialization failures when files are copied into Apps Script.
 3. If this is a bound script, run `configureCurrentSpreadsheet()` manually.
    For a standalone script, call `configureSpreadsheetId('YOUR_SPREADSHEET_ID')`
    from a temporary admin wrapper or another authorized execution context.
-4. Run `setupCashflowTestAllowlist()` manually to allowlist `bssbatara@gmail.com`.
+4. Run `setupCashflowTestAllowlist(['YOUR_ADMIN_EMAIL'])` with an explicit email list; the helper no longer hardcodes an account.
 5. Run `setupCashflowDatabase()`.
 6. Run `verifyCashflowSchema()` and review the report.
 

@@ -335,3 +335,373 @@ grafik Pemasukan/Pengeluaran/Tabungan/Laporan, paritas mobile, ikon & manifest P
 - [ ] Tidak menyentuh data produksi & tidak melakukan dedup destruktif.
 - [ ] Token aset dinaikkan; commit memakai `-F`; push ke `main`; verifikasi live.
 - [ ] Melaporkan hasil apa adanya (termasuk yang gagal/belum terverifikasi).
+
+---
+
+## 12. Checkpoint: Staging Provisioner Security Hardening (2026-12-01)
+
+Bagian ini mencatat pekerjaan terbaru untuk menyiapkan provisioning staging yang
+terisolasi. Jangan menjalankan provisioning/OAuth sebelum gate lokal dan langkah
+manual di bawah selesai.
+
+### Scope perubahan
+
+- `tools/staging-provisioner.mjs`
+  - Menambahkan comparator opsional untuk production Spreadsheet, Script, dan Deployment ID.
+  - Menambahkan metadata lookup melalui Google APIs untuk Spreadsheet dan Apps Script project.
+  - Memverifikasi metadata Spreadsheet, Script, dan Deployment sebelum `updateContent()`.
+  - Memverifikasi deployment baru sebelum menyimpan state.
+  - State/output tetap dibatasi ke `.staging/`.
+- `tools/staging-provisioner-lib.mjs`
+  - Menambahkan guard metadata:
+    `assertStagingSpreadsheetMetadata`, `assertStagingScriptMetadata`, dan
+    `assertStagingDeploymentMetadata`.
+  - `managedBy` tetap hanya syarat state, bukan bukti identitas resource tunggal.
+  - `buildProvisionPlan()` menolak state yang sama dengan comparator production ID.
+- `test/staging-provisioner.test.mjs`
+  - Menambahkan deterministic tests untuk tampered state, production IDs, metadata
+    mismatch, verification failure, dan metadata staging yang valid.
+- `docs/STAGING_VALIDATION.md`
+  - Mendokumentasikan comparator Script/Deployment ID dan command provisioning staging.
+
+### Status validasi
+
+- Sebelum patch identity guard: 8/8 Node tests PASS.
+- Setelah patch: 11/11 Node tests PASS berdasarkan verifikasi lokal terakhir.
+- Static diagnostics untuk tiga file JavaScript: tidak ada error.
+- Tidak ada OAuth, Google API request, resource creation, deployment, atau akses production.
+- Dry-run tidak melakukan provisioning; `--bootstrap-auth --dry-run` tetap dapat
+  memicu OAuth lokal, sehingga jangan gunakan flag tersebut untuk gate tanpa otorisasi.
+
+### Safety behavior
+
+1. Production endpoint hanya comparator HTTPS; tidak pernah menjadi target `fetch()`.
+2. Production Spreadsheet ID wajib berbeda bila diberikan.
+3. Production Script/Deployment ID wajib berbeda bila comparator diberikan.
+4. Resource reuse mengambil metadata aktual dan gagal tertutup bila ID/title tidak cocok.
+5. Guard Script berjalan sebelum upload/update backend content.
+6. Deployment diverifikasi melalui Script ID yang dipakai pada request metadata.
+7. Token hanya dikirim sebagai Authorization header dan tidak disimpan di state,
+   output, URL, atau log.
+
+### Konfigurasi comparator wajib untuk gate berikutnya
+
+Gunakan hanya dummy staging account dan nilai production comparator yang sudah
+diketahui pemilik; jangan menulis token atau kredensial ke file:
+
+```powershell
+$env:CASHFLOW_STAGING_ADMIN_EMAIL = '<dummy-staging-admin-email>'
+$env:CASHFLOW_PRODUCTION_SPREADSHEET_ID = '<production-spreadsheet-id>'
+$env:CASHFLOW_PRODUCTION_SCRIPT_ID = '<production-script-id>'
+$env:CASHFLOW_PRODUCTION_DEPLOYMENT_ID = '<production-deployment-id>'
+```
+
+Gate lokal yang aman:
+
+```powershell
+node tools/staging-provisioner.mjs `
+  --dry-run `
+  --name CashFlow-Staging `
+  --production-endpoint '<actual-production-exec-url>' `
+  --production-spreadsheet-id '<production-spreadsheet-id>' `
+  --production-script-id '<production-script-id>' `
+  --production-deployment-id '<production-deployment-id>'
+```
+
+Command tersebut tidak melakukan OAuth, network request, pembuatan resource, atau
+deployment. Setelah gate lokal lulus, provisioning staging masih memerlukan OAuth
+manual dan harus dijalankan hanya terhadap akun/project/Spreadsheet staging.
+
+### Residual risks
+
+- Test suite provisioner masih dominan menguji helper/guard secara deterministic;
+  orchestration penuh dengan mock `GoogleApi` belum menjadi test terpisah.
+- Metadata title dan comparator ID harus diverifikasi ulang pada staging nyata;
+  real Google staging belum pernah dibuat atau diuji.
+- Production tetap tidak boleh diubah oleh agent. Deployment Apps Script staging
+  harus dibuat manual oleh pemilik setelah authorization.
+
+## 13. Checkpoint: Staging Provisioner Dry-Run Validation (2026-12-02)
+
+Checkpoint ini menyimpan hasil validasi aktual setelah pemulihan runtime Node.js dan terminal.
+
+### Patch yang divalidasi
+
+- `tools/staging-provisioner.mjs` - dry-run tidak lagi mewajibkan `CASHFLOW_STAGING_ADMIN_EMAIL`; guard admin tetap aktif untuk provisioning normal.
+- `test/staging-provisioner.test.mjs` - menambahkan regression test dry-run tanpa kredensial staging dan tanpa akses Google API.
+
+### Hasil test aktual
+
+- Command: `node --test test/staging-provisioner.test.mjs`
+- Total: **12**
+- Lulus: **12**
+- Gagal: **0**
+- Dibatalkan: **0**
+- Skipped: **0**
+- Durasi: **473 ms**
+- Dry-run tanpa admin staging dan OAuth: **PASS**
+- Runtime: Node.js test runner berhasil dieksekusi.
+
+### Batas validasi dan status rilis
+
+- Dry-run tidak membuat, mengubah, atau menghapus resource dan tidak memanggil Google API.
+- Provisioning normal tetap memerlukan konfigurasi admin staging serta autentikasi.
+- Risiko yang belum diverifikasi: orchestration penuh dengan mock Google API dan provisioning staging nyata; keduanya tetap memerlukan validasi terpisah tanpa menyentuh production.
+- File implementation/test di atas dan dokumen ini **belum committed dan belum deployed**.
+
+## 14. Checkpoint: Core + Provisioner Validation Review (2026-12-02)
+
+### Automated test results
+
+- `node --test .\\test\\staging-provisioner.test.mjs`: **12 PASS, 0 FAIL**.
+- `node --test .\\test\\core.test.mjs`: **18 PASS, 0 FAIL**.
+- Combined result: **30 PASS, 0 FAIL**.
+
+### Review status
+
+- The staging provisioner dry-run checkpoint remains valid.
+- Code review scope includes the pending modified/untracked workspace files, especially `js/store.js`, `js/api.js`, `js/app.js`, backend Apps Script files, `tools/`, `test/`, and `js/config.js`.
+- Git inventory, diff whitespace validation, and untracked-file review require a working terminal; they are not represented as completed until actual Git output is captured.
+- No production API, OAuth, provisioning, deployment, commit, or push was performed.
+
+### Integration status and residual risks
+
+- The 30 tests are automated local tests only.
+- Physical-device testing, live staging provisioning, Apps Script deployment verification, and production integration testing remain unperformed.
+- Any unrelated or security-sensitive changes among the 13 uncommitted workspace changes remain pending explicit Git inspection.
+
+## 15. Checkpoint: Bootstrap-Auth Dry-Run Safety Review (2026-12-02)
+
+- Static review found that `--bootstrap-auth --dry-run` previously called `accessToken()`, which could invoke `gcloud auth application-default login` and request OAuth.
+- The dry-run branch now returns its local plan before token acquisition; `--bootstrap-auth` is ignored during dry-run.
+- Normal provisioning still calls `accessToken()` and retains its existing authentication behavior.
+- Added regression test: `dry-run ignores bootstrap-auth without requesting OAuth`.
+- Updated `docs/STAGING_VALIDATION.md` so dry-run is documented without `--bootstrap-auth`; the normal provisioning command retains `--bootstrap-auth`.
+- The new regression test has not been executed in this session; the prior 12/12 result remains historical until the suite is rerun.
+
+## 16. Checkpoint: Final Dry-Run Regression Results (2026-12-02)
+
+### Actual user-executed test results
+
+- `staging-provisioner.test.mjs`: **13 PASS, 0 FAIL**.
+- `core.test.mjs`: **18 PASS, 0 FAIL**.
+- Combined result: **31 PASS, 0 FAIL**.
+- Regression test `dry-run ignores bootstrap-auth without requesting OAuth`: **PASS**.
+
+### Behavior distinction
+
+- Dry-run performs only local validation and does not request tokens, start OAuth, contact Google, or provision resources.
+- Normal provisioning retains the existing authentication flow and may use `--bootstrap-auth`.
+- `docs/STAGING_VALIDATION.md` no longer instructs users to run `--bootstrap-auth --dry-run`.
+
+### Validation status
+
+- This checkpoint records the user-executed tests; no additional test execution was performed by this session.
+- Git status, diff statistics, whitespace checks, and untracked-file inventory remain pending until actual terminal output is available.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 26. Checkpoint: Untracked File Review (2026-12-02)
+
+### Files reviewed
+
+- `docs/STAGING_VALIDATION.md`
+- `js/config.js`
+- `test/staging-provisioner.test.mjs`
+- `tools/staging-provisioner.mjs`
+- `tools/staging-provisioner-lib.mjs`
+
+### Findings
+
+- No credentials, OAuth tokens, or passwords were found in the reviewed untracked files.
+- `js/config.js` contains the existing production API endpoint as application configuration; it does not contain an access token.
+- The staging provisioner dry-run returns before token acquisition, OAuth, Google API calls, or resource mutation.
+- Normal provisioning retains the staging-admin and authentication gates, resource identity checks, `.staging/` state restriction, and token redaction from state/output/URL/logs.
+- The staging documentation distinguishes local dry-run from normal provisioning and requires isolated staging resources and dummy accounts for live validation.
+- The deterministic staging tests cover endpoint separation, resource identity, unsafe state, OAuth-free dry-run, and the combined `--bootstrap-auth --dry-run` regression.
+
+### Remaining review limitation
+
+- The complete tracked-file `git diff` still requires terminal output for line-by-line comparison against `HEAD`; the Codex process runner cannot execute Git commands in this session. The user-provided `git status`, `git diff --stat`, and `git diff --check` outputs remain the authoritative Git evidence currently available.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 25. Checkpoint: Local E2E Verification (2026-12-02)
+
+### Actual user-executed results
+
+- `node test/e2e-smoke.mjs`: **8/8 PASS**.
+- `node test/e2e-edit.mjs`: **9/9 PASS**.
+- E2E coverage verified application loading, dashboard metrics, sync success/failure visibility, queue retention and retry recovery, rendering, edit behavior, stable transaction IDs, offline edit queueing, online retry, and absence of exceptions.
+
+### Terminal note
+
+- The line `[CashFlow] Rollback restore backup gagal: Error: quota` was pasted into PowerShell as a command and produced a PowerShell parser error. It is a test log line from the simulated storage-failure scenario, not an application execution failure.
+- No application files were changed by that parser error.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 24. Checkpoint: Manual UI Verification After App Guard Fixes (2026-12-02)
+
+### Actual user-executed browser verification
+
+- Local application opened successfully.
+- Daily budget value `0` saved successfully.
+- Monthly budget value `0` saved successfully.
+- Empty/invalid transaction submission displayed validation as expected.
+- A valid transaction could be submitted after the rejected submission.
+- Rapid-submit guard did not create duplicate transactions.
+- Browser console showed no errors during these checks.
+
+### Status
+
+- The two targeted `js/app.js` fixes are manually verified as **PASS** in the local browser.
+- Automated regression baseline remains **33 PASS, 0 FAIL**: core **20/20** and staging provisioner **13/13**.
+- Live staging integration, production release, and external resource validation remain pending.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 23. Checkpoint: Latest Local Regression Run (2026-12-02)
+
+### Actual user-executed results
+
+- `node --test .\\test\\core.test.mjs`: **20 PASS, 0 FAIL**, duration `141.0111 ms`.
+- `node --test .\\test\\staging-provisioner.test.mjs`: **13 PASS, 0 FAIL**, duration `80.6662 ms`.
+- Combined result: **33 PASS, 0 FAIL**.
+- The expected simulated `quota` warning appeared during the restore failure regression; the test passed.
+
+### Git inventory
+
+- Modified tracked files: `.gitignore`, `AI_HANDOFF_PROJECT.md`, `backend/apps-script/Api.gs`, `backend/apps-script/Config.gs`, `index.html`, `js/api.js`, `js/app.js`, `js/store.js`, and `test/core.test.mjs`.
+- Untracked entries: `docs/STAGING_VALIDATION.md`, `js/config.js`, `test/staging-provisioner.test.mjs`, and `tools/`.
+- `git diff --stat`: 9 tracked files, 543 insertions, 20 deletions. Untracked content is not included in this statistic.
+- `git diff --check`: no whitespace errors. Git emitted LF-to-CRLF normalization warnings for existing modified files.
+- The full diff and every untracked file still require explicit review before release.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 22. Checkpoint: UI Validation Guard Fixes (2026-12-02)
+
+### Targeted changes
+
+- `js/app.js` now preserves a valid zero daily or monthly budget instead of replacing it with a non-zero fallback.
+- `js/app.js` now releases the transaction-submit guard when client-side validation rejects an empty title or non-positive amount, preventing a temporary submit lock.
+- No backend, API contract, staging tool, test, dependency, or deployment configuration was changed for these fixes.
+
+### Validation status
+
+- Editor diagnostics report no errors in `js/app.js`.
+- The latest user-executed runtime baseline before these UI-only changes remains **33 PASS, 0 FAIL**: core **20/20** and staging provisioner **13/13**.
+- The two UI paths above still require browser/manual verification or a dedicated UI test; they are not claimed as runtime-tested in this checkpoint.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 21. Checkpoint: Dry-Run Invalid Configuration Guard (2026-12-02)
+
+- A user-executed dry-run using placeholder values stopped safely with
+  `Provisioning stopped safely: Invalid URL`.
+- This confirms invalid endpoint configuration fails before token acquisition or
+  Google API access. It is not a staging integration result.
+- A second dry-run with a syntactically valid HTTPS endpoint and literal
+  `REAL_*` comparator placeholders returned the local staging plan successfully
+  after the invalid configuration was corrected. Admin credentials and OAuth
+  were absent, and no Google API/resource operation was performed.
+- Real staging validation remains blocked until an actual HTTPS production
+  comparison endpoint and isolated staging resources/credentials are supplied.
+
+## 20. Checkpoint: Restore Settings Verification (2026-12-02)
+
+### Targeted fix
+
+- `js/store.js` now verifies settings persistence as part of backup restore,
+  alongside transactions and investments. A silent/no-op settings write now
+  fails the restore and triggers rollback before queue mutation.
+- `test/core.test.mjs` adds deterministic coverage for silent settings storage
+  failure and verifies the complete transaction, investment, settings, and
+  sync-queue snapshot remains unchanged.
+
+### Validation status
+
+- Editor diagnostics report no errors in the changed files.
+- Actual user-executed runtime validation now passes: core **20/20 PASS** in
+  `269.3221 ms`, and staging provisioner **13/13 PASS** in `154.1045 ms`.
+- Combined result: **33 PASS, 0 FAIL**. The simulated `quota` warning is expected
+  from the storage-failure regression and does not represent a failed test.
+- `git diff --check` produced no whitespace errors; Git still reports
+  LF-to-CRLF normalization warnings for several modified files.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 19. Checkpoint: Staging Endpoint URL Hardening (2026-12-02)
+
+### Targeted security fix
+
+- `tools/staging-provisioner-lib.mjs` now rejects staging and production
+  comparison endpoints containing URL credentials, query parameters, or
+  fragments. The frontend launch URL builder applies the same guard.
+- `test/staging-provisioner.test.mjs` adds deterministic coverage for embedded
+  credentials and query-token endpoints.
+- This prevents credentials or token-like URL data from being propagated into
+  the generated staging frontend launch URL.
+
+### Validation status
+
+- Editor diagnostics report no errors in the changed tool and test files.
+- Actual user-executed runtime validation now passes: staging provisioner
+  **13/13 PASS** in `259.4795 ms`, and core **19/19 PASS** in `197.9362 ms`.
+- Combined result: **32 PASS, 0 FAIL**. The endpoint-hardening assertions are
+  included in the 13 staging tests.
+- The core output includes the expected simulated `quota` warning from the
+  storage-failure regression; the regression itself passes.
+- `git diff --check` produced no whitespace errors. Git still reports LF-to-CRLF
+  normalization warnings for several modified files.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 18. Checkpoint: Restore Regression Runtime Validation (2026-12-02)
+
+### Actual user-executed results
+
+- Runtime: Node.js `v22.14.0`; Git `2.50.1.windows.1`; PowerShell `5.1`.
+- `node --test .\\test\\core.test.mjs`: **19 PASS, 0 FAIL**, duration `269.9319 ms`.
+- `node --test .\\test\\staging-provisioner.test.mjs`: **13 PASS, 0 FAIL**, duration `102.085 ms`.
+- Combined result: **32 PASS, 0 FAIL**.
+- The restore partial-storage regression passed and verifies transactions,
+  investments, settings, sync queue, and absence of new IDs after failure.
+- The `quota` log is emitted by the simulated failed incoming investment write;
+  the revised test permits rollback writes and does not indicate a rollback
+  failure.
+
+### Git checkpoint
+
+- User-executed `git status --short` identified 9 modified files and 4
+  untracked entries, including `docs/STAGING_VALIDATION.md`, `js/config.js`,
+  `test/staging-provisioner.test.mjs`, and `tools/`.
+- `git diff --check` produced no whitespace errors.
+- Git reported LF-to-CRLF normalization warnings for existing modified files;
+  this requires review before staging or committing.
+- Full diff content and every untracked file have not yet been captured in this
+  session because the Codex process runner still fails with
+  `helper_unknown_error: setup refresh had errors`.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.
+
+## 17. Checkpoint: Backup Restore Failure Safety (2026-12-02)
+
+### Targeted change
+
+- `js/store.js` now verifies transaction and investment storage after a restore
+  write and rolls back the pre-restore transaction, investment, and settings
+  snapshots when persistence cannot be verified. Queue entries are created only
+  after the verified write succeeds.
+- `test/core.test.mjs` adds a deterministic partial-storage-failure regression
+  test proving that failed restore does not report success or replace existing
+  transactions, investments, settings, or sync queue entries, and leaves no new
+  transaction/investment IDs behind.
+
+### Validation status
+
+- Editor diagnostics report no errors in the two changed files.
+- The simulated `quota` failure now applies only to the incoming investment
+  payload; rollback writes are allowed. Therefore the test does not emit
+  `Rollback restore backup gagal` and verifies the complete pre-restore snapshot.
+- The VS Code test controller has no registered Node test provider, so the
+  alternative test request was not executed.
+- The new test and the existing suites were not executed in this session because
+  the process runner remains blocked by `helper_unknown_error: setup refresh had errors`.
+- The historical baseline remains 31/31 PASS (13 staging-provisioner, 18 core);
+  it does not include runtime evidence for the new restore regression test.
+- Git status, diff, whitespace checks, and untracked-file inventory remain
+  pending until actual terminal output is available.
+- No commit, push, deployment, provisioning, OAuth, or production access occurred.

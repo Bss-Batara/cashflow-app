@@ -6,7 +6,7 @@
  * - Request lintas-origin (Google Apps Script): dilewati sama sekali,
  *   supaya data keuangan tidak pernah disajikan dari cache.
  */
-const CACHE_NAME = 'cashflow-static-v2';
+const CACHE_NAME = 'cashflow-static-v3';
 
 const SHELL = [
   './',
@@ -14,6 +14,7 @@ const SHELL = [
   'manifest.json',
   'css/style.css',
   'css/login.css',
+  'js/config.js',
   'js/api.js',
   'js/store.js',
   'js/charts.js',

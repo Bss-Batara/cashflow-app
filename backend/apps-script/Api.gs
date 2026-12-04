@@ -1,8 +1,10 @@
 /**
  * Cashflow JSON API router.
  *
- * Deployment must use execute-as-user-accessing and signed-in users only.
- * Every action is authorization-gated before reaching the CRUD layer.
+ * Active deployment uses the custom username/password + session-token flow:
+ * - execute as the deploying account so the configured Spreadsheet is stable;
+ * - anonymous web-app transport is allowed for login/register only;
+ * - every protected action is authorization-gated before reaching CRUD.
  */
 function doGet(event) {
   const response = handleApiRequest_({

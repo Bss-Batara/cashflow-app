@@ -9,8 +9,11 @@
  * - POST memakai `Content-Type: text/plain` (simple request) supaya tidak
  *   memicu preflight OPTIONS yang tidak didukung Apps Script.
  */
-const CASHFLOW_API_URL =
-  'https://script.google.com/macros/s/AKfycbwNDh1yP1ErkKPjEkGcN28YO2AnUA8Mso_FyENR7MPEiHfxcY8fNydDe-fN8KA48w85/exec';
+if (!window.CashflowConfig || !window.CashflowConfig.apiUrl) {
+  throw new Error('CashFlow API configuration is missing.');
+}
+
+const CASHFLOW_API_URL = window.CashflowConfig.apiUrl;
 
 // Cold start Apps Script bisa 10-15 detik pada permintaan pertama.
 const CASHFLOW_API_TIMEOUT_MS = 25000;

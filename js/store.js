@@ -35,6 +35,9 @@ const getRelativeDate = (dayOffset = 0) => {
 class FinanceStore {
   constructor() {
     this.listeners = [];
+    // Setiap pembacaan server memiliki generasi. Respons yang datang terlambat
+    // tidak boleh menimpa snapshot yang diminta setelahnya.
+    this.syncGeneration_ = 0;
     this.init();
   }
 
@@ -57,6 +60,7 @@ class FinanceStore {
   }
 
   async syncFromApi() {
+    const generation = ++this.syncGeneration_;
     const [response, categoryResponse] = await Promise.all([
       window.CashflowApi.get('listTransactions', { includeVoided: true }),
       window.CashflowApi.get('listCategories')
@@ -88,6 +92,9 @@ class FinanceStore {
       categoryId: tx.categoryId
     }));
     const merged = this.mergeTransactionsWithQueue_(transactions);
+    if (generation !== this.syncGeneration_) {
+      return this.getTransactions();
+    }
     this.saveTransactions(merged);
     return merged;
   }
@@ -140,6 +147,29 @@ class FinanceStore {
 
   enqueueSync(kind, op, data) {
     const queue = this.getSyncQueue();
+    const targetId = data && (data.id || data.transactionId || data.investmentId);
+
+    // Satu entitas hanya boleh memiliki satu operasi tertunda untuk jenis operasi
+    // yang sama. Ini mencegah klik ulang/tab ganda menghasilkan void atau update
+    // yang identik, sekaligus mempertahankan clientRef create yang idempotent.
+    const duplicate = queue.find(item =>
+      item.kind === kind && item.op === op && op !== 'update' && targetId &&
+      String(item.data && (item.data.id || item.data.transactionId || item.data.investmentId)) === String(targetId)
+    );
+    if (duplicate) return duplicate;
+
+    // Update terbaru menggantikan update lama yang belum terkirim; jangan kirim
+    // nilai usang setelah pengguna mengedit transaksi beberapa kali offline.
+    if (op === 'update' && targetId) {
+      const withoutOlderUpdate = queue.filter(item => !(
+        item.kind === kind && item.op === 'update' &&
+        String(item.data && (item.data.id || item.data.transactionId || item.data.investmentId)) === String(targetId)
+      ));
+      if (withoutOlderUpdate.length !== queue.length) {
+        this.saveSyncQueue(withoutOlderUpdate);
+        return this.enqueueSync(kind, op, data);
+      }
+    }
     const item = {
       id: 'q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       // BATCH 17 P0: clientRef harus STABIL untuk satu transaksi logis (sebelumnya selalu baru
@@ -186,6 +216,22 @@ class FinanceStore {
 
     this.removeSyncItem(id);
     return item;
+  }
+
+  /**
+   * Batalkan create lokal yang belum pernah dikirim ke server.
+   * Operasi dipindahkan ke daftar retired agar pembatalan tetap terlacak,
+   * tetapi tidak boleh dikirim setelah pengguna menghapus transaksi offline.
+   */
+  cancelPendingCreate(entityId, reason) {
+    const item = this.getSyncQueue().find(entry =>
+      entry.kind === 'transaction' &&
+      entry.op === 'create' &&
+      String(entry.data && entry.data.id) === String(entityId)
+    );
+    return item
+      ? this.retireSyncItem(item.id, reason || 'Dibatalkan sebelum dikirim ke server')
+      : null;
   }
 
   removeSyncItem(id) {
@@ -303,11 +349,12 @@ class FinanceStore {
   mergeTransactionsWithQueue_(serverTransactions) {
     const queue = this.getSyncQueue();
     const pendingVoid = new Set(
-      queue.filter(item => item.kind === 'transaction' && item.op === 'void').map(item => item.data.id)
+      queue.filter(item => item.kind === 'transaction' && item.op === 'void')
+        .map(item => String(item.data && item.data.id))
     );
     const pendingCreate = queue.filter(item => item.kind === 'transaction' && item.op === 'create');
 
-    const base = (serverTransactions || []).filter(item => !pendingVoid.has(item.id));
+    const base = (serverTransactions || []).filter(item => !pendingVoid.has(String(item.id)));
     const signature = new Set(base.map(item =>
       [item.title, Number(item.amount) || 0, item.date].join('|')
     ));
@@ -815,6 +862,9 @@ class FinanceStore {
     if (!check.valid) return { success: false, error: check.error };
 
     const parsed = check.parsed;
+    const previousTransactions = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
+    const previousInvestments = localStorage.getItem(STORAGE_KEYS.INVESTMENTS);
+    const previousSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
     const existingTxIds = new Set(this.getTransactions().map(t => t.id));
     const existingInvIds = new Set(this.getInvestments().map(i => i.id));
 
@@ -843,11 +893,38 @@ class FinanceStore {
       notes: String(inv.notes || ''),
       status: 'active'
     }));
+    const expectedSettings = parsed.settings && typeof parsed.settings === 'object'
+      ? { ...DEFAULT_SETTINGS, ...parsed.settings }
+      : null;
 
-    this.saveTransactions(transactions);
-    this.saveInvestments(investments);
-    if (parsed.settings && typeof parsed.settings === 'object') {
-      this.saveSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+    try {
+      this.saveTransactions(transactions);
+      this.saveInvestments(investments);
+      if (expectedSettings) {
+        this.saveSettings(expectedSettings);
+      }
+
+      // saveTransactions/saveInvestments report storage failures without throwing.
+      // Verify both writes before replacing the user's queue or reporting success.
+      if (JSON.stringify(this.getTransactions()) !== JSON.stringify(transactions) ||
+          JSON.stringify(this.getInvestments()) !== JSON.stringify(investments) ||
+          (expectedSettings && JSON.stringify(this.getSettings()) !== JSON.stringify(expectedSettings))) {
+        throw new Error('Penyimpanan lokal tidak dapat diverifikasi.');
+      }
+    } catch (error) {
+      // Restore the complete pre-restore snapshot so a partial write cannot be
+      // mistaken for a successful backup restore.
+      try {
+        if (previousTransactions === null) localStorage.removeItem(STORAGE_KEYS.TRANSACTIONS);
+        else localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, previousTransactions);
+        if (previousInvestments === null) localStorage.removeItem(STORAGE_KEYS.INVESTMENTS);
+        else localStorage.setItem(STORAGE_KEYS.INVESTMENTS, previousInvestments);
+        if (previousSettings === null) localStorage.removeItem(STORAGE_KEYS.SETTINGS);
+        else localStorage.setItem(STORAGE_KEYS.SETTINGS, previousSettings);
+      } catch (rollbackError) {
+        console.error('[CashFlow] Rollback restore backup gagal:', rollbackError);
+      }
+      return { success: false, error: error && error.message ? error.message : 'Pemulihan backup gagal.' };
     }
 
     let queued = 0;
